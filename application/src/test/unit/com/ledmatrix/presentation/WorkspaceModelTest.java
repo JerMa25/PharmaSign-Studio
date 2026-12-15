@@ -82,6 +82,22 @@ class WorkspaceModelTest {
     @DisplayName("Dessin et binaire")
     class Drawing {
         @Test
+        @DisplayName("Glissé rapide : les cases sautées entre deux positions reçues sont peintes (ligne continue)")
+        void glisseRapideContinu() {
+            model.newMatrix(8, 8);
+            model.startStroke(0, 0, Tool.ON);
+            model.continueStroke(0, 7);            // une seule position reçue pour toute la ligne
+            model.continueStroke(7, 0);            // puis une diagonale entière
+            for (int c = 0; c < 8; c++) {
+                assertTrue(model.isOn(0, c), "ligne 1, colonne " + (c + 1));
+                assertTrue(model.isOn(7 - c, c), "diagonale, colonne " + (c + 1));
+            }
+            assertEquals(15, model.litCount());
+            model.undo();                          // un seul glissé : une seule annulation
+            assertEquals(0, model.litCount());
+        }
+
+        @Test
         @DisplayName("Le motif du SDD donne C8 60 B8 (CA-03)")
         void vecteurSdd() {
             drawSddPattern();

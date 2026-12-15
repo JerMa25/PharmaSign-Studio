@@ -72,6 +72,9 @@ public final class WorkspaceModel {
     private boolean dirty;
     private CellState strokeState;
     private boolean strokeRemembered;
+    /** Dernière case reçue du glissé : point de départ de la ligne suivante. */
+    private int strokeRow;
+    private int strokeColumn;
 
     public WorkspaceModel(ApplicationServices app) {
         this.app = Objects.requireNonNull(app);
@@ -170,14 +173,38 @@ public final class WorkspaceModel {
             case TOGGLE -> isOn(row, column) ? CellState.OFF : CellState.ON;
         };
         strokeRemembered = false;
+        strokeRow = row;
+        strokeColumn = column;
         paint(row, column);
     }
 
-    /** Suite du glissé : même état que la 1re cellule. Hors grille : ignoré. */
+    /**
+     * Suite du glissé : même état que la 1re cellule. Le système ne transmet qu'une position par image
+     * affichée : un glissé rapide en saute. On peint donc toute la ligne de cases depuis la position
+     * précédente (Bresenham), pour un trait continu. Hors grille : ignoré.
+     */
     public void continueStroke(int row, int column) {
-        if (strokeState != null && requirePattern().matrixConfiguration().contains(row, column)) {
-            paint(row, column);
+        var matrix = requirePattern().matrixConfiguration();
+        if (strokeState == null || !matrix.contains(row, column)) {
+            return;
         }
+        int dr = Math.abs(row - strokeRow), dc = Math.abs(column - strokeColumn);
+        int sr = Integer.signum(row - strokeRow), sc = Integer.signum(column - strokeColumn);
+        int r = strokeRow, c = strokeColumn, error = dc - dr;
+        while (r != row || c != column) {
+            int twice = 2 * error;
+            if (twice > -dr) {
+                error -= dr;
+                c += sc;
+            }
+            if (twice < dc) {
+                error += dc;
+                r += sr;
+            }
+            paint(r, c);   // entre deux cases de la grille, toute la ligne y est aussi
+        }
+        strokeRow = row;
+        strokeColumn = column;
     }
 
     /**
