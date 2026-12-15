@@ -77,6 +77,9 @@
 .vignette:selected { -fx-background-color: -couleur-selection; -fx-border-color: -couleur-primaire; -fx-border-width: 2; }
 .vignette:selected .label { -fx-text-fill: -couleur-primaire; }
 
+/* Onglets du panneau gauche : marges réduites, les quatre tiennent dans 300 px (fenêtre de 1024 px). */
+.tab-pane > .tab-header-area > .headers-region > .tab { -fx-padding: 2 5 2 5; }
+
 /* Tableau binaire : titres de colonnes alignés à gauche (une ligne de 32 octets mesure plus de 2 000 px). */
 .table-view.binaire .column-header .label { -fx-alignment: center-left; -fx-padding: 0 6 0 6; }
 

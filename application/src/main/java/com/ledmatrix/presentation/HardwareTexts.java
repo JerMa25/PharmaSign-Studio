@@ -60,6 +60,41 @@ final class HardwareTexts {
         return size + (full ? "\nImage fixe." : "\nImage fixe, placée en haut à gauche du panneau.");
     }
 
+    /**
+     * Vitesse d'une animation ou d'un défilement réglé : « 4 étapes, chacune tenue 3 images : un cycle
+     * dure 12 images, répété 21 fois dans les 256 images lues, puis 4 images éteintes. » Avec la durée
+     * en secondes si l'horloge du montage est connue.
+     */
+    static String speed(HardwareAdaptedOutput output) {
+        HardwareProfile p = output.profile();
+        int steps = output.steps(), hold = output.cycleImages() / Math.max(1, steps);
+        int rest = p.imagesRead() - output.repetitions() * output.cycleImages();
+        StringBuilder text = new StringBuilder()
+                .append(steps).append(steps > 1 ? " étapes, chacune tenue " : " étape, tenue ")
+                .append(hold).append(hold > 1 ? " images" : " image")
+                .append(" : un cycle dure ").append(output.cycleImages()).append(" images, répété ")
+                .append(output.repetitions()).append(" fois dans les ").append(p.imagesRead()).append(" images lues");
+        if (rest > 0) {
+            text.append(", puis ").append(rest).append(rest > 1 ? " images éteintes" : " image éteinte");
+        }
+        text.append('.');
+        p.imageDuration().ifPresentOrElse(d -> text.append(" Soit environ ").append(seconds(d.multipliedBy(hold)))
+                        .append(" par étape et ").append(seconds(d.multipliedBy(output.cycleImages()))).append(" par cycle."),
+                () -> text.append(" Durée en secondes inconnue pour ce montage : elle dépend de son horloge."));
+        return text.toString();
+    }
+
+    /** Résumé d'export d'une animation : tailles, nombre d'images et vitesse. */
+    static String describeAnimation(int rows, int columns, int frames, HardwareAdaptedOutput output) {
+        return sizes(rows, columns, output.profile()) + "\n"
+                + (frames > 1 ? "Animation de " + frames + " images. " : "Défilement à vitesse réglée. ") + speed(output);
+    }
+
+    /** 0,4096 s → « 0,41 s ». */
+    static String seconds(java.time.Duration d) {
+        return String.format(java.util.Locale.FRANCE, "%.2f\u00A0s", d.toNanos() / 1e9);
+    }
+
     /** 8192 → « 8 192 » (espace fine insécable). */
     static String thousands(int n) {
         return String.format("%,d", n).replace(',', '\u202F').replace('\u00A0', '\u202F');

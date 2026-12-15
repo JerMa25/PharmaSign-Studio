@@ -1,6 +1,7 @@
 package com.ledmatrix.presentation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.ledmatrix.domain.BinaryRepresentation;
 import com.ledmatrix.domain.HardwareProfile;
@@ -60,5 +61,25 @@ class HardwareTextsTest {
                 HardwareTexts.describe(1, 20, team.adapt(new BinaryRepresentation(new byte[3], 1, 20, 3))));
         assertEquals("Motif : 8 × 32      Panneau du montage : 8 × 32\nImage fixe.",
                 HardwareTexts.describe(8, 32, new OtherPanelAdapter().adapt(new BinaryRepresentation(new byte[32], 8, 32, 4))));
+    }
+
+    @Test
+    @DisplayName("Vitesse : étapes, images par étape, cycle, répétitions, reste éteint et durée en secondes")
+    void vitesse() {
+        var two = new com.ledmatrix.domain.TwoEpromPanelAdapter();
+        var image = new BinaryRepresentation(new byte[32], 16, 16, 2);
+        var out = com.ledmatrix.domain.PlaybackComposer.compose(two, java.util.List.of(image, image), 3);
+        assertEquals("2 étapes, chacune tenue 3 images : un cycle dure 6 images, répété 42 fois dans les 256 images lues, "
+                + "puis 4 images éteintes. Soit environ 0,31\u00A0s par étape et 0,61\u00A0s par cycle.",
+                HardwareTexts.speed(out));
+    }
+
+    @Test
+    @DisplayName("Vitesse sur un montage d'horloge inconnue : pas de secondes inventées")
+    void vitesseSansHorloge() {
+        var single = new com.ledmatrix.domain.SingleEpromPanelAdapter();
+        var image = new BinaryRepresentation(new byte[32], 16, 16, 2);
+        var out = com.ledmatrix.domain.PlaybackComposer.compose(single, java.util.List.of(image), 128);
+        assertTrue(HardwareTexts.speed(out).endsWith("Durée en secondes inconnue pour ce montage : elle dépend de son horloge."));
     }
 }

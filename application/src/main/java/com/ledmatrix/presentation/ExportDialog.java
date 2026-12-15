@@ -38,7 +38,7 @@ final class ExportDialog extends Dialog<ExportedFiles> {
     ExportDialog(WorkspaceModel model, Path initialFolder, Consumer<Path> openFolder) {
         HardwareProfile hardware = model.hardware();
         setTitle("Exporter pour le montage");
-        setHeaderText("Exporter pour le montage\nÉtape 4 sur 4 — " + HardwareTexts.header(hardware));
+        setHeaderText("Exporter pour le montage\nÉtape 4 sur 4 : " + HardwareTexts.header(hardware));
         ButtonType exportType = new ButtonType("Exporter", ButtonBar.ButtonData.OK_DONE);
         ButtonType openType = new ButtonType("Ouvrir le dossier", ButtonBar.ButtonData.LEFT);
         getDialogPane().getButtonTypes().addAll(Dialogs.CANCEL, exportType);
@@ -91,7 +91,9 @@ final class ExportDialog extends Dialog<ExportedFiles> {
         // Le motif tient-il sur le panneau ? Sinon : message, et « Exporter » reste grisé.
         boolean exportable;
         try {
-            summary.setText(HardwareTexts.describe(model.rows(), model.columns(), model.adapted()));
+            summary.setText(model.isAnimated()
+                    ? HardwareTexts.describeAnimation(model.rows(), model.columns(), model.frameCount(), model.adapted())
+                    : HardwareTexts.describe(model.rows(), model.columns(), model.adapted()));
             exportable = true;
         } catch (OperationException ex) {
             summary.setText(HardwareTexts.sizes(model.rows(), model.columns(), hardware));

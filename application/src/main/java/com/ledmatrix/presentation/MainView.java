@@ -89,6 +89,12 @@ final class MainView {
     private TabPane tabs;
     private LibraryPanel library;
     private TextPanel textPanel;
+    private AnimationPanel animationPanel;
+    /** Aperçu animé (onglet Animation) : joue les étapes à la cadence du montage. */
+    private final javafx.beans.property.BooleanProperty playing = new javafx.beans.property.SimpleBooleanProperty();
+    private final javafx.animation.Timeline player = new javafx.animation.Timeline();
+    private List<com.ledmatrix.domain.BinaryRepresentation> playSteps = List.of();
+    private int playIndex;
     private Region left;
     private Region right;
     private Path lastExportFolder;
@@ -123,6 +129,15 @@ final class MainView {
         root.setRight(rightPanel());
         root.setBottom(statusBar());
         model.addListener(this::modelChanged);
+        player.setCycleCount(javafx.animation.Animation.INDEFINITE);
+        playing.addListener((o, was, on) -> {
+            if (on) {
+                guarded(this::startPlayback);
+            } else {
+                player.stop();
+                refresh();
+            }
+        });
         root.addEventFilter(KeyEvent.KEY_PRESSED, this::zoomKeys);
         // UXD tableau 11 : de 1024 à 1440 px, panneaux latéraux de largeur réduite
         stage.widthProperty().addListener((o, a, w) -> adaptPanels(w.doubleValue()));
@@ -177,7 +192,7 @@ final class MainView {
         return root;
     }
 
-    // ------------------------------------------------------------------ construction
+    // ================================================================== construction
 
     private MenuBar menus() {
         Menu file = new Menu("Fichier");
@@ -322,7 +337,9 @@ final class MainView {
         });
         textPanel = new TextPanel(model);
         Tab textTab = new Tab("Texte", scrollable(textPanel));
-        tabs = new TabPane(drawTab, libraryTab, textTab);
+        animationPanel = new AnimationPanel(model, this::guarded, playing);
+        Tab animationTab = new Tab("Animation", scrollable(animationPanel));
+        tabs = new TabPane(drawTab, libraryTab, textTab, animationTab);
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         left = tabs;
         return tabs;
@@ -540,7 +557,7 @@ final class MainView {
         return b;
     }
 
-    // ------------------------------------------------------------------ affichage
+    // ================================================================== affichage
 
     /** +1 zoom avant, −1 zoom arrière, 0 retour à 100 % (de 50 % à 400 %, UXD § 6.2). */
     private void zoom(int direction) {
@@ -564,12 +581,14 @@ final class MainView {
     void refresh() {
         refreshPending = false;
         if (!model.hasPattern()) {
+            playing.set(false);
             return;
         }
         if (cursorRow >= model.rows() || cursorCol >= model.columns()) {
             cursorRow = cursorCol = -1;
         }
         boolean resized = model.rows() != shownRows || model.columns() != shownColumns;
+        animationPanel.refresh();
         if (model.hardwareIndex() != shownHardware) {   // autre montage : autres mémoires, donc autres colonnes
             table.getItems().clear();
             rebuildColumns();
@@ -577,7 +596,11 @@ final class MainView {
             montageChoice.getSelectionModel().select(shownHardware);
         }
         refreshGrid();
-        preview.drawLeds(MatrixCanvas.Grid.of(model), model.columns() > 32 ? 5 : 10, model.isBand() ? model.matrix().columns() : 0);
+        if (playing.get()) {
+            guarded(this::startPlayback);   // le document a changé : on rejoue ce qu'il est devenu
+        } else {
+            preview.drawLeds(MatrixCanvas.Grid.of(model), model.columns() > 32 ? 5 : 10, model.isBand() ? model.matrix().columns() : 0);
+        }
 
         int lit = model.litCount(), total = model.rows() * model.columns();
         gridTitle.setText("Grille de dessin (" + model.rows() + " × " + model.columns() + ")");
@@ -587,7 +610,7 @@ final class MainView {
         statusMatrix.setText("Matrice : " + model.matrix().rows() + " × " + model.matrix().columns()
                 + (model.isBand() ? " · bande de " + model.columns() + " colonnes" : ""));
         statusLit.setText("LED allumées : " + lit + " / " + total);
-        statusPosition.setText("Position : " + (cursorRow < 0 ? "—" : "L" + (cursorRow + 1) + ", C" + (cursorCol + 1)));
+        statusPosition.setText("Position : " + (cursorRow < 0 ? "aucune" : "L" + (cursorRow + 1) + ", C" + (cursorCol + 1)));
         statusSaved.setText(exported ? "Fichiers exportés" : model.isDirty() ? "Modifications non enregistrées"
                 : model.projectFile().isPresent() ? "Enregistré" : "Nouveau document");
         statusSaved.getStyleClass().setAll("label", model.isDirty() && !exported ? "message-erreur" : "message-succes");
@@ -595,13 +618,46 @@ final class MainView {
         redoButton.setDisable(!model.canRedo());
         zoomLabel.setText(zoom.percent() + " %");
         refreshSteps();
-        stage.setTitle((model.isDirty() ? model.documentName() + "*" : model.documentName()) + " — Générateur de motifs LED");
+        stage.setTitle((model.isDirty() ? model.documentName() + "*" : model.documentName()) + " · Générateur de motifs LED");
         if (resized) {
             shownRows = model.rows();
             shownColumns = model.columns();
             library.matrixChanged();
             textPanel.matrixChanged();
         }
+    }
+
+    /**
+     * Joue dans l'aperçu ce que montrera le panneau : chaque étape tenue autant d'images que dans les
+     * fichiers exportés, à la durée d'une image du montage (100 ms, indicatif, si elle est inconnue).
+     * Lecture lancée par l'utilisateur et arrêtable à tout moment (WCAG 2.2.2).
+     */
+    private void startPlayback() {
+        player.stop();
+        HardwareAdaptedOutput output;
+        try {
+            output = model.adapted();
+        } catch (OperationException e) {
+            playing.set(false);
+            throw e;
+        }
+        playSteps = model.playbackSteps();
+        int hold = Math.max(1, output.cycleImages() / Math.max(1, output.steps()));
+        java.time.Duration image = output.profile().imageDuration().orElse(java.time.Duration.ofMillis(100));
+        double millis = image.toNanos() / 1e6 * hold;
+        playIndex = 0;
+        player.getKeyFrames().setAll(new javafx.animation.KeyFrame(javafx.util.Duration.millis(millis), e -> showStep()));
+        showStep();
+        player.play();
+    }
+
+    private void showStep() {
+        if (playSteps.isEmpty()) {
+            return;
+        }
+        var step = playSteps.get(playIndex % playSteps.size());
+        preview.drawLeds(MatrixCanvas.Grid.of(step), step.columns() > 32 ? 5 : 10);
+        playIndex = (playIndex + 1) % playSteps.size();
     }
 
     /**
@@ -649,7 +705,7 @@ final class MainView {
         }
     }
 
-    // ------------------------------------------------------------------ actions
+    // ================================================================== actions
 
     /**
      * Exécute une action. Erreur prévue (OperationException) : message MSG-xx. Erreur imprévue :

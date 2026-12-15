@@ -28,6 +28,18 @@ final class MatrixCanvas extends Canvas {
             };
         }
 
+        /** Une image du panneau telle que le circuit l'affiche (aperçu animé). */
+        static Grid of(com.ledmatrix.domain.BinaryRepresentation b) {
+            byte[] bytes = b.payload();
+            return new Grid() {
+                @Override public int rows() { return b.rows(); }
+                @Override public int columns() { return b.columns(); }
+                @Override public boolean isOn(int r, int c) {
+                    return (bytes[r * b.bytesPerRow() + c / 8] & (0x80 >>> (c % 8))) != 0;
+                }
+            };
+        }
+
         static Grid of(WorkspaceModel m) {
             return new Grid() {
                 @Override public int rows() { return m.rows(); }
