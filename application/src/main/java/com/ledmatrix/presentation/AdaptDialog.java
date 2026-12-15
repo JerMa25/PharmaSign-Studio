@@ -26,7 +26,7 @@ final class AdaptDialog extends Dialog<Placement> {
         setHeaderText("Adapter un motif à la matrice\nLe motif sélectionné (" + from.rows() + " × " + from.columns() + ") "
                 + (smaller ? "est plus petit que" : "ne tient pas dans") + " votre matrice (" + to.rows() + " × " + to.columns() + ").");
         ButtonType apply = new ButtonType("Appliquer", ButtonBar.ButtonData.OK_DONE);
-        getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, apply);
+        getDialogPane().getButtonTypes().addAll(Dialogs.CANCEL, apply);
 
         ToggleGroup group = new ToggleGroup();
         RadioButton center = option(group, "Centrer le motif", "Place le motif au milieu de la matrice " + to.rows() + " × " + to.columns() + ".", Placement.CENTER);

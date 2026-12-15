@@ -29,7 +29,7 @@ final class NewMatrixDialog extends Dialog<Dimensions> {
         setTitle(title);
         setHeaderText(title + "\nChoisissez les dimensions de votre panneau LED.");
         ButtonType create = new ButtonType("Créer", ButtonBar.ButtonData.OK_DONE);
-        getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, create);
+        getDialogPane().getButtonTypes().addAll(Dialogs.CANCEL, create);
 
         TextField rowsField = new TextField(Integer.toString(rows));
         TextField colsField = new TextField(Integer.toString(columns));

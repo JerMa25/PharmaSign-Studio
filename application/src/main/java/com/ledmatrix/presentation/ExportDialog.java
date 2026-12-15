@@ -41,7 +41,7 @@ final class ExportDialog extends Dialog<ExportedFiles> {
         setHeaderText("Exporter pour le montage\nÉtape 4 sur 4 — " + HardwareTexts.header(hardware));
         ButtonType exportType = new ButtonType("Exporter", ButtonBar.ButtonData.OK_DONE);
         ButtonType openType = new ButtonType("Ouvrir le dossier", ButtonBar.ButtonData.LEFT);
-        getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, exportType);
+        getDialogPane().getButtonTypes().addAll(Dialogs.CANCEL, exportType);
 
         TextField name = new TextField(model.suggestedBaseName());
         Label suffix = new Label(HardwareTexts.suffixes(hardware));
@@ -132,7 +132,7 @@ final class ExportDialog extends Dialog<ExportedFiles> {
                 result.setVisible(true);
                 warning.setManaged(false);
                 warning.setVisible(false);
-                getDialogPane().getButtonTypes().setAll(openType, ButtonType.CLOSE);
+                getDialogPane().getButtonTypes().setAll(openType, Dialogs.CLOSE);
                 Dialogs.fit(this);
                 ((Button) getDialogPane().lookupButton(openType)).addEventFilter(ActionEvent.ACTION, ev -> {
                     ev.consume();

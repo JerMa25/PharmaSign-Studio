@@ -17,6 +17,13 @@ final class Dialogs {
     /** Réponse au dialogue « Modifications non enregistrées » (SCR-11). */
     enum UnsavedChoice { SAVE, DISCARD, CANCEL }
 
+    /**
+     * Boutons « Annuler » et « Fermer » écrits en français : ButtonType.CANCEL et ButtonType.CLOSE de
+     * JavaFX prennent la langue du système (« Cancel », « Close » sur un système réglé en anglais).
+     */
+    static final ButtonType CANCEL = new ButtonType("Annuler", ButtonBar.ButtonData.CANCEL_CLOSE);
+    static final ButtonType CLOSE = new ButtonType("Fermer", ButtonBar.ButtonData.CANCEL_CLOSE);
+
     private Dialogs() {
     }
 
