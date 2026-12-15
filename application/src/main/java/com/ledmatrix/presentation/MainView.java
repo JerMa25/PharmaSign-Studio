@@ -121,6 +121,12 @@ final class MainView {
                 model.selectHardware(index);
             }
         });
+        // Horloges réglées pour chaque montage (UXD D-23) ; sans réglage, celle du schéma.
+        List<HardwareProfile> montages = model.hardwareChoices();
+        for (int i = 0; i < montages.size(); i++) {
+            int index = i;
+            preferences.clock(montages.get(i).name()).ifPresent(c -> model.useClock(index, c.clock()));
+        }
         this.openFolder = openFolder;
         this.showHome = showHome;
         root.setTop(new VBox(menus(), toolbar()));
@@ -221,7 +227,7 @@ final class MainView {
                 item(Texts.get("menu.clear"), null, model::clear),
                 item(Texts.get("menu.invert"), null, model::invert));
         Menu matrix = new Menu(Texts.get("menu.matrix"));
-        matrix.getItems().add(item(Texts.get("menu.resize"), null, this::resize));
+        matrix.getItems().addAll(item(Texts.get("menu.resize"), null, this::resize), item(Texts.get("menu.clock"), null, this::editClock));
         Menu view = new Menu(Texts.get("menu.view"));
         view.getItems().addAll(item(Texts.get("menu.zoomIn"), "Shortcut+PLUS", () -> zoom(+1)), item(Texts.get("menu.zoomOut"), "Shortcut+MINUS", () -> zoom(-1)),
                 item(Texts.get("menu.zoomReset"), "Shortcut+0", () -> zoom(0)), new javafx.scene.control.SeparatorMenuItem(), ledTintMenu());
@@ -268,19 +274,31 @@ final class MainView {
         redoButton.setOnAction(e -> guarded(model::redo));
         undoButton.setAccessibleText(Texts.get("menu.undo"));
         redoButton.setAccessibleText(Texts.get("menu.redo"));
+        Help.tip(undoButton, Texts.get("main.undo.tip"));
+        Help.tip(redoButton, Texts.get("main.redo.tip"));
+        Help.tip(zoomLabel, Texts.get("main.zoom.tip"));
+        Button zoomOut = Help.tip(button("−", () -> zoom(-1)), Texts.get("main.zoomOut.tip"));
+        Button zoomIn = Help.tip(button("+", () -> zoom(+1)), Texts.get("main.zoomIn.tip"));
+        zoomOut.setAccessibleText(Texts.get("menu.zoomOut"));
+        zoomIn.setAccessibleText(Texts.get("menu.zoomIn"));
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         return new ToolBar(
-                button(Texts.get("main.new"), this::newPattern), button(Texts.get("main.open"), this::openProject), button(Texts.get("dialog.save"), this::save),
+                Help.tip(button(Texts.get("main.new"), this::newPattern), Texts.get("main.new.tip")),
+                Help.tip(button(Texts.get("main.open"), this::openProject), Texts.get("main.open.tip")),
+                Help.tip(button(Texts.get("dialog.save"), this::save), Texts.get("main.save.tip")),
                 new Separator(), undoButton, redoButton,
-                new Separator(), button("−", () -> zoom(-1)), zoomLabel, button("+", () -> zoom(+1)),
-                spacer, step(0, Texts.get("main.step.matrix"), this::resize), step(1, Texts.get("main.step.pattern"), this::goToDrawing),
-                step(2, Texts.get("main.step.check"), this::goToBinary), step(3, Texts.get("main.step.export"), this::export));
+                new Separator(), zoomOut, zoomLabel, zoomIn,
+                spacer, step(0, "main.step.matrix", "main.step.matrix.tip", this::resize),
+                step(1, "main.step.pattern", "main.step.pattern.tip", this::goToDrawing),
+                step(2, "main.step.check", "main.step.check.tip", this::goToBinary),
+                step(3, "main.step.export", "main.step.export.tip", this::export));
     }
 
     /** Les étapes sont aussi des raccourcis (D-06) : chaque bouton mène à son étape. */
-    private Button step(int i, String text, Runnable action) {
-        steps[i] = button(text, action);
+    private Button step(int i, String key, String tipKey, Runnable action) {
+        String text = Texts.get(key);
+        steps[i] = Help.tip(button(text, action), Texts.get(tipKey));
         steps[i].getStyleClass().add("etape");
         steps[i].setUserData(text);
         return steps[i];
@@ -317,27 +335,26 @@ final class MainView {
     private Region leftPanel() {
         Label toolsTitle = new Label(Texts.get("main.tool"));
         VBox draw = new VBox(8, toolsTitle,
-                tool(Texts.get("main.tool.toggle"), Tool.TOGGLE, true),
-                tool(Texts.get("main.tool.on"), Tool.ON, false),
-                tool(Texts.get("main.tool.off"), Tool.OFF, false),
+                tool("main.tool.toggle", "main.tool.toggle.tip", Tool.TOGGLE, true),
+                tool("main.tool.on", "main.tool.on.tip", Tool.ON, false),
+                tool("main.tool.off", "main.tool.off.tip", Tool.OFF, false),
                 new Separator(), new Label(Texts.get("main.quickActions")),
-                button(Texts.get("menu.invert"), model::invert),
-                button(Texts.get("menu.clear"), model::clear),
-                hint(Texts.get("main.drawHelp")));
+                Help.tip(button(Texts.get("menu.invert"), model::invert), Texts.get("main.invert.tip")),
+                Help.tip(button(Texts.get("menu.clear"), model::clear), Texts.get("main.clear.tip")));
         draw.getStyleClass().add("panneau");
         draw.getChildren().stream().filter(n -> n instanceof Region).forEach(n -> ((Region) n).setMaxWidth(Double.MAX_VALUE));
-        Tab drawTab = new Tab(Texts.get("main.tab.draw"), scrollable(draw));
+        Tab drawTab = Help.tip(new Tab(Texts.get("main.tab.draw"), scrollable(draw)), Texts.get("main.tab.draw.tip"));
         library = new LibraryPanel(model, stage);
-        Tab libraryTab = new Tab(Texts.get("main.tab.library"), scrollable(library));
+        Tab libraryTab = Help.tip(new Tab(Texts.get("main.tab.library"), scrollable(library)), Texts.get("main.tab.library.tip"));
         libraryTab.setOnSelectionChanged(e -> {
             if (libraryTab.isSelected()) {
                 library.reload();
             }
         });
         textPanel = new TextPanel(model);
-        Tab textTab = new Tab(Texts.get("main.tab.text"), scrollable(textPanel));
-        animationPanel = new AnimationPanel(model, this::guarded, playing);
-        Tab animationTab = new Tab(Texts.get("main.tab.animation"), scrollable(animationPanel));
+        Tab textTab = Help.tip(new Tab(Texts.get("main.tab.text"), scrollable(textPanel)), Texts.get("main.tab.text.tip"));
+        animationPanel = new AnimationPanel(model, this::guarded, playing, this::editClock);
+        Tab animationTab = Help.tip(new Tab(Texts.get("main.tab.animation"), scrollable(animationPanel)), Texts.get("main.tab.animation.tip"));
         tabs = new TabPane(drawTab, libraryTab, textTab, animationTab);
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         left = tabs;
@@ -353,15 +370,8 @@ final class MainView {
         return s;
     }
 
-    private Label hint(String text) {
-        Label l = new Label(text);
-        l.setWrapText(true);
-        l.getStyleClass().add("secondaire");
-        return l;
-    }
-
-    private ToggleButton tool(String text, Tool tool, boolean selected) {
-        ToggleButton t = new ToggleButton(text);
+    private ToggleButton tool(String key, String tipKey, Tool tool, boolean selected) {
+        ToggleButton t = Help.tip(new ToggleButton(Texts.get(key)), Texts.get(tipKey));
         t.setUserData(tool);
         t.setToggleGroup(tools);
         t.setSelected(selected);
@@ -421,7 +431,7 @@ final class MainView {
             refresh();
             e.consume();
         });
-        VBox box = new VBox(8, gridTitle, grid);
+        VBox box = new VBox(8, Help.titled(gridTitle, Help.bubble(Texts.get("main.drawHelp"))), grid);
         VBox.setVgrow(grid, Priority.ALWAYS);
         box.setPadding(new Insets(12, 12, 8, 12));
         return box;
@@ -470,12 +480,13 @@ final class MainView {
         HBox imageBar = new HBox(8, imageLabel, imageSpinner, imageInfo);
         imageBar.setAlignment(Pos.CENTER_LEFT);
 
-        Button export = button(Texts.get("main.export"), this::export);
+        Button export = Help.tip(button(Texts.get("main.export"), this::export), Texts.get("main.export.tip"));
         export.getStyleClass().add("primaire");
         export.setMaxWidth(Double.MAX_VALUE);
         // Titre, montage et taille sur des lignes distinctes : rien n'est tronqué dans un panneau étroit (1024 px).
         binarySize.getStyleClass().add("secondaire");
-        VBox box = new VBox(8, header(previewTitle, previewCount), previewBox, binaryTitle,
+        VBox box = new VBox(8, header(Help.titled(previewTitle, Help.bubble(Texts.get("main.preview.help"))), previewCount), previewBox,
+                Help.titled(binaryTitle, Help.bubble(Texts.get("main.binary.help"))),
                 montageBar(), binarySize, imageBar, table, export);
         box.setPadding(new Insets(12));
         right = box;
@@ -495,7 +506,7 @@ final class MainView {
         montageChoice.getSelectionModel().select(model.hardwareIndex());
         montageChoice.setMaxWidth(Double.MAX_VALUE);
         montageChoice.setAccessibleText(Texts.get("main.montage.accessible"));
-        montageChoice.setTooltip(new javafx.scene.control.Tooltip(Texts.get("main.montage.tooltip")));
+        Help.tip(montageChoice, Texts.get("main.montage.tooltip"));
         montageChoice.getSelectionModel().selectedIndexProperty().addListener((o, a, i) -> {
             int index = i.intValue();
             if (index >= 0 && index != model.hardwareIndex()) {
@@ -526,7 +537,7 @@ final class MainView {
         shownHardware = model.hardwareIndex();
     }
 
-    private HBox header(Label title, Label info) {
+    private HBox header(javafx.scene.Node title, Label info) {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         info.getStyleClass().add("secondaire");
@@ -686,7 +697,7 @@ final class MainView {
         boolean animated = model.isAnimated();
         imageInfo.setText(output.scrolling() ? Texts.get(animated ? "main.imageInfo.animation" : "main.imageInfo.scroll", "images", images)
                 : Texts.get("main.imageInfo.fixed"));
-        imageInfo.setTooltip(new javafx.scene.control.Tooltip(output.scrolling()
+        imageInfo.setTooltip(Help.tooltip(output.scrolling()
                 ? Texts.get(animated ? "main.imageInfo.cycle" : "main.imageInfo.pass", "images", images)
                         + (output.repetitions() > 1 ? Texts.get("main.imageInfo.repeated", "repetitions", output.repetitions()) : "")
                         + Texts.get("main.imageInfo.read", "read", output.profile().imagesRead())
@@ -757,6 +768,23 @@ final class MainView {
             Dialogs.error(stage, Texts.get("dialog.operationImpossible"), e);
             return false;
         }
+    }
+
+    /** Horloge du montage choisi : fréquence et diviseur (UXD D-23). Préférence du poste. */
+    private void editClock() {
+        int index = model.hardwareIndex();
+        String name = model.hardware().name();
+        ClockDialog dialog = new ClockDialog(model.hardware(), model.schematicClock());
+        dialog.initOwner(stage);
+        dialog.showAndWait().ifPresent(choice -> guarded(() -> {
+            if (choice.schematic()) {
+                model.useSchematicClock(index);
+                preferences.forgetClock(name);
+            } else {
+                model.useClock(index, choice.setting().clock());
+                preferences.clock(name, choice.setting());
+            }
+        }));
     }
 
     private void resize() {

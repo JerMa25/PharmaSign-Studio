@@ -38,7 +38,7 @@ final class NewMatrixDialog extends Dialog<Dimensions> {
         Label colsHelp = new Label(Texts.get("newMatrix.columnsRange", "min", limits.minColumns(), "max", limits.maxColumns()));
         rowsHelp.getStyleClass().add("secondaire");
         colsHelp.getStyleClass().add("secondaire");
-        CheckBox custom = new CheckBox(Texts.get("newMatrix.custom"));
+        CheckBox custom = Help.tip(new CheckBox(Texts.get("newMatrix.custom")), Texts.get("newMatrix.custom.tip"));
         Label summary = new Label();
         Label errors = new Label();
         errors.getStyleClass().add("message-erreur");

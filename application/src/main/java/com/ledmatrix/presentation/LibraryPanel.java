@@ -53,7 +53,9 @@ final class LibraryPanel extends VBox {
         // les vignettes remplissent la largeur disponible (2 par ligne dans un panneau étroit)
         tiles.prefWrapLengthProperty().bind(scroll.widthProperty().subtract(18));
         errorBox.getStyleClass().add("encadre-erreur");
-        getChildren().addAll(new Label(Texts.get("library.category")), categories, new Label(Texts.get("library.available")), scroll, previewBox);
+        Help.tip(categories, Texts.get("library.category.tip"));
+        getChildren().addAll(new Label(Texts.get("library.category")), categories,
+                Help.titled(new Label(Texts.get("library.available")), Help.bubble(Texts.get("library.help"))), scroll, previewBox);
     }
 
     /** Recharge (à l'ouverture de l'onglet : la taille de la matrice a pu changer). */
@@ -149,7 +151,7 @@ final class LibraryPanel extends VBox {
         VBox canvasBox = new VBox(big);
         canvasBox.setAlignment(Pos.CENTER);
         canvasBox.getStyleClass().add("fond-led");
-        Button load = new Button(Texts.get("library.load"));
+        Button load = Help.tip(new Button(Texts.get("library.load")), Texts.get("library.load.tip"));
         load.getStyleClass().add("primaire");
         load.setMaxWidth(Double.MAX_VALUE);
         load.setOnAction(e -> load(s));

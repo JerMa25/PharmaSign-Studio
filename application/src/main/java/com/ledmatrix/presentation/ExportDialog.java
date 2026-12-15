@@ -69,8 +69,6 @@ final class ExportDialog extends Dialog<ExportedFiles> {
 
         Label summary = new Label();
         summary.getStyleClass().add("binaire");
-        Label convention = new Label(HardwareTexts.convention(hardware));
-        convention.getStyleClass().add("secondaire");
         List<OperationError> warnings = model.exportWarnings();
         Label warning = new Label(warnings.isEmpty() ? "" : Dialogs.MESSAGES.message(warnings.getFirst()));
         warning.getStyleClass().add("message-avertissement");
@@ -79,10 +77,13 @@ final class ExportDialog extends Dialog<ExportedFiles> {
         Label result = new Label();
         result.setManaged(false);
         result.setVisible(false);
-        Dialogs.wrap(summary, convention, warning, result);
+        Dialogs.wrap(summary, warning, result);
+        Help.tip(suffix, Texts.get("export.suffix.tip"));
+        Help.tip(browse, Texts.get("export.browse.tip"));
 
-        VBox content = new VBox(8, new Label(Texts.get("export.names")), new HBox(8, name, suffix), new Label(Texts.get("export.folder")),
-                new HBox(8, folder, browse), summary, convention, warning, result);
+        VBox content = new VBox(8, Help.titled(new Label(Texts.get("export.names")), Help.bubble(HardwareTexts.convention(hardware))),
+                new HBox(8, name, suffix), new Label(Texts.get("export.folder")),
+                new HBox(8, folder, browse), summary, warning, result);
         content.setPadding(new Insets(8));
         content.setPrefWidth(540);
         getDialogPane().setContent(content);

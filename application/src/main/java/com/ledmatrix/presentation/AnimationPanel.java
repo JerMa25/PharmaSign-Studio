@@ -3,6 +3,7 @@ package com.ledmatrix.presentation;
 import com.ledmatrix.application.validation.OperationException;
 import com.ledmatrix.domain.HardwareAdaptedOutput;
 import com.ledmatrix.domain.HardwareProfile;
+import com.ledmatrix.domain.PlaybackComposer;
 import java.util.function.Consumer;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
@@ -39,23 +40,22 @@ final class AnimationPanel extends VBox {
     private final CheckBox automatic = new CheckBox(Texts.get("animation.automatic"));
     private final Spinner<Integer> hold = new Spinner<>(1, 256, 1);
     private final Label speed = new Label();
-    private final Label limits = new Label();
+    private final Label flash = new Label(Texts.get("animation.flash"));
+    private final Button speedHelp = Help.bubble("");
     private boolean updating;
 
     /**
      * @param guarded exécute une action et affiche son erreur éventuelle (MSG-xx)
      * @param playing vrai pendant la lecture de l'aperçu animé
      */
-    AnimationPanel(WorkspaceModel model, Consumer<Runnable> guarded, BooleanProperty playing) {
+    AnimationPanel(WorkspaceModel model, Consumer<Runnable> guarded, BooleanProperty playing, Runnable editClock) {
         super(8);
         this.model = model;
         this.guarded = guarded;
         getStyleClass().add("panneau");
 
-        Label title = new Label(Texts.get("animation.frames"));
-        title.getStyleClass().add("titre-panneau");
+        var title = Help.titled(Texts.get("animation.frames"), Texts.get("animation.help"));
         count.getStyleClass().add("secondaire");
-        Label help = hint(Texts.get("animation.help"));
 
         list.setPrefHeight(220);
         list.setMinHeight(120);
@@ -67,10 +67,10 @@ final class AnimationPanel extends VBox {
             }
         });
 
-        Button add = action(Texts.get("animation.add"), model::addFrame);
-        remove = action(Texts.get("animation.remove"), model::removeFrame);
-        before = action(Texts.get("animation.before"), () -> model.moveFrame(-1));
-        after = action(Texts.get("animation.after"), () -> model.moveFrame(+1));
+        Button add = Help.tip(action(Texts.get("animation.add"), model::addFrame), Texts.get("animation.add.tip"));
+        remove = Help.tip(action(Texts.get("animation.remove"), model::removeFrame), Texts.get("animation.remove.tip"));
+        before = Help.tip(action(Texts.get("animation.before"), () -> model.moveFrame(-1)), Texts.get("animation.before.tip"));
+        after = Help.tip(action(Texts.get("animation.after"), () -> model.moveFrame(+1)), Texts.get("animation.after.tip"));
         before.setAccessibleText(Texts.get("animation.before.accessible"));
         after.setAccessibleText(Texts.get("animation.after.accessible"));
         HBox move = new HBox(8, before, after);
@@ -81,6 +81,7 @@ final class AnimationPanel extends VBox {
 
         Label speedTitle = new Label(Texts.get("animation.speed"));
         speedTitle.getStyleClass().add("titre-panneau");
+        Help.tip(automatic, Texts.get("animation.automatic.tip"));
         automatic.setOnAction(e -> {
             if (!updating) {
                 guarded.accept(() -> model.setImagesPerStep(automatic.isSelected() ? 0 : hold.getValue()));
@@ -95,12 +96,16 @@ final class AnimationPanel extends VBox {
             }
         });
         Label holdLabel = new Label(Texts.get("animation.hold"));
-        holdLabel.setWrapText(true);
         holdLabel.setLabelFor(hold);
-        VBox holdBar = new VBox(4, holdLabel, hold);
+        HBox holdBar = new HBox(8, holdLabel, hold, Help.bubble(Texts.get("animation.hold.help")));
+        holdBar.setAlignment(Pos.CENTER_LEFT);
         speed.setWrapText(true);
-        limits.setWrapText(true);
-        limits.getStyleClass().add("secondaire");
+        flash.setWrapText(true);
+        flash.getStyleClass().add("message-avertissement");
+        Help.tip(flash, Texts.get("animation.flash.tip"));
+        Button clock = Help.tip(new Button(Texts.get("animation.clock")), Texts.get("animation.clock.tip"));
+        clock.setOnAction(e -> editClock.run());
+        clock.setMaxWidth(Double.MAX_VALUE);
 
         ToggleButton play = new ToggleButton(Texts.get("animation.play"));
         play.selectedProperty().bindBidirectional(playing);
@@ -108,12 +113,13 @@ final class AnimationPanel extends VBox {
                 .then(Texts.get("animation.stop")).otherwise(Texts.get("animation.play")));
         play.setMaxWidth(Double.MAX_VALUE);
         play.setAccessibleText(Texts.get("animation.play.accessible"));
+        Help.tip(play, Texts.get("animation.play.tip"));
 
-        getChildren().addAll(title, count, help, list, add, remove, move, new Separator(), speedTitle, automatic,
-                holdBar, speed, limits, play);
+        getChildren().addAll(title, count, list, add, remove, move, new Separator(), Help.titled(speedTitle, speedHelp),
+                automatic, holdBar, speed, flash, clock, play);
         // Le panneau suit la hauteur visible : seule la liste rétrécit, les textes gardent toutes leurs lignes
         // et le panneau défile au besoin.
-        for (Label l : new Label[] {count, help, holdLabel, speed, limits}) {
+        for (Label l : new Label[] {count, holdLabel, speed, flash}) {
             l.setMinHeight(Region.USE_PREF_SIZE);
         }
         for (var node : new javafx.scene.control.Control[] {add, remove}) {
@@ -125,13 +131,6 @@ final class AnimationPanel extends VBox {
         Button b = new Button(text);
         b.setOnAction(e -> guarded.accept(run));
         return b;
-    }
-
-    private static Label hint(String text) {
-        Label l = new Label(text);
-        l.setWrapText(true);
-        l.getStyleClass().add("secondaire");
-        return l;
     }
 
     /** Remet l'onglet à jour après un changement du modèle. */
@@ -162,25 +161,33 @@ final class AnimationPanel extends VBox {
             if (model.imagesPerStep() > 0) {
                 hold.getValueFactory().setValue(model.imagesPerStep());
             }
-            limits.setText(Texts.get("animation.limits", "read", profile.imagesRead(), "duration",
-                profile.imageDuration().map(d -> Texts.get("animation.imageDuration", "seconds", HardwareTexts.seconds(d)))
-                        .orElse(Texts.get("animation.unknownDuration")))
-                + (steps > 1 ? " " + Texts.get("animation.maxHold", "max", maxHold, "steps", steps) : ""));
+            Help.setText(speedHelp, Texts.get("animation.limits", "read", profile.imagesRead(), "duration",
+                    profile.imageDuration().map(d -> Texts.get("animation.imageDuration", "seconds", HardwareTexts.duration(d)))
+                            .orElse(Texts.get("animation.unknownDuration")))
+                    + (steps > 1 ? " " + Texts.get("animation.maxHold", "max", maxHold, "steps", steps) : ""));
+            boolean tooFast = false;
             try {
                 HardwareAdaptedOutput output = model.adapted();
                 speed.getStyleClass().setAll("label");
-                if (model.isAnimated()) {
-                    speed.setText(HardwareTexts.speed(output));
-                } else if (steps > 1) {   // défilement à la vitesse propre du montage : sa description, sans la ligne des tailles
-                    String usual = HardwareTexts.describe(model.rows(), model.columns(), output);
-                    speed.setText(usual.substring(usual.indexOf('\n') + 1));
+                if (steps > 1) {
+                    // L'essentiel à l'écran ; la phrase complète (répétitions, images éteintes) dans la bulle.
+                    speed.setText(HardwareTexts.speedShort(output));
+                    String detail = model.isAnimated() ? HardwareTexts.speed(output)
+                            : HardwareTexts.describe(model.rows(), model.columns(), output);
+                    speed.setTooltip(Help.tooltip(model.isAnimated() ? detail : detail.substring(detail.indexOf('\n') + 1)));
+                    tooFast = model.isAnimated() && HardwareTexts.stepDuration(output)
+                            .map(d -> d.compareTo(PlaybackComposer.MIN_AUTOMATIC_STEP) < 0).orElse(false);
                 } else {
                     speed.setText(Texts.get("animation.fixed"));
+                    speed.setTooltip(null);
                 }
             } catch (OperationException e) {
                 speed.getStyleClass().setAll("label", "message-erreur");
                 speed.setText(Dialogs.MESSAGES.message(e.error()));
+                speed.setTooltip(null);
             }
+            flash.setVisible(tooFast);
+            flash.setManaged(tooFast);
         } finally {
             updating = false;
         }

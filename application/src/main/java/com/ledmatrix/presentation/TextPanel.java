@@ -36,10 +36,9 @@ final class TextPanel extends VBox {
         input.setPromptText(Texts.get("text.prompt"));
         input.setAccessibleText(Texts.get("text.input"));
         counter.getStyleClass().add("secondaire");
-        Label font = new Label(Texts.get("text.font"));
-        font.setWrapText(true);
-        font.getStyleClass().add("secondaire");
-        Button convert = new Button(Texts.get("text.convert"));
+        Label inputLabel = new Label(Texts.get("text.input"));
+        inputLabel.setLabelFor(input);
+        Button convert = Help.tip(new Button(Texts.get("text.convert")), Texts.get("text.convert.tip"));
         convert.getStyleClass().add("primaire");
         convert.setMaxWidth(Double.MAX_VALUE);
         convert.setOnAction(e -> convert(true));
@@ -60,7 +59,7 @@ final class TextPanel extends VBox {
         });
         input.setOnAction(e -> convert(true));
         counter.setText(Texts.count("text.counter", 0));
-        getChildren().addAll(new Label(Texts.get("text.input")), input, counter, font, convert, error, warnings, info);
+        getChildren().addAll(Help.titled(inputLabel, Help.bubble(Texts.get("text.font"))), input, counter, convert, error, warnings, info);
     }
 
     /** La matrice a changé (nouvelle, ouverte, redimensionnée) : l'explication affichée n'est plus valable. */
@@ -84,6 +83,8 @@ final class TextPanel extends VBox {
             List<OperationError> w = model.textWarnings(text);
             show(warnings, w.isEmpty() ? null : w.stream().map(Dialogs.MESSAGES::message).distinct().collect(Collectors.joining("\n")));
             var m = model.matrix();
+            info.setTooltip(model.isBand()
+                    ? Help.tooltip(Texts.get("text.band.tip", "rows", m.rows(), "matrixColumns", m.columns())) : null);
             show(info, model.isBand()
                     ? Texts.get("text.band", "columns", model.columns(), "rows", m.rows(), "matrixColumns", m.columns())
                     : Texts.get("text.fits", "text", text, "rows", m.rows(), "columns", m.columns()));

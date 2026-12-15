@@ -100,6 +100,20 @@ final class HardwareTexts {
         return text.toString();
     }
 
+    /** Durée moyenne d'une étape, si l'horloge du montage est connue. */
+    static java.util.Optional<java.time.Duration> stepDuration(HardwareAdaptedOutput output) {
+        return output.profile().imageDuration()
+                .map(d -> d.multipliedBy(output.cycleImages()).dividedBy(Math.max(1, output.steps())));
+    }
+
+    /** Vitesse en une ligne : « 0,41 s par étape · 0,82 s par cycle », ou en images si l'horloge est inconnue. */
+    static String speedShort(HardwareAdaptedOutput output) {
+        return output.profile().imageDuration()
+                .map(d -> Texts.get("hardware.short.known", "step", duration(stepDuration(output).orElseThrow()),
+                        "cycle", duration(d.multipliedBy(output.cycleImages()))))
+                .orElse(Texts.get("hardware.short.unknown", "steps", output.steps(), "cycle", output.cycleImages()));
+    }
+
     /** Résumé d'export d'une animation : tailles, nombre d'images et vitesse. */
     static String describeAnimation(int rows, int columns, int frames, HardwareAdaptedOutput output) {
         return sizes(rows, columns, output.profile()) + "\n"
@@ -114,6 +128,19 @@ final class HardwareTexts {
 
     /** 8192 → « 8 192 » (espace fine insécable). */
     static String thousands(int n) {
-        return String.format("%,d", n).replace(',', '\u202F').replace('\u00A0', '\u202F');
+        return thousands((long) n);
+    }
+
+    static String thousands(long n) {
+        return String.format(java.util.Locale.ROOT, "%,d", n).replace(',', '\u202F');
+    }
+
+    /** Durée lisible : « 102,4 ms » sous la seconde, « 1,02 s » au-delà. */
+    static String duration(java.time.Duration d) {
+        double ms = d.toNanos() / 1e6;
+        if (ms < 1000) {
+            return String.format(java.util.Locale.FRANCE, "%.1f", ms).replaceAll(",0$", "") + "\u00A0ms";
+        }
+        return seconds(d);
     }
 }

@@ -50,9 +50,11 @@ final class HomeView extends BorderPane {
         newButton.getStyleClass().add("primaire");
         newButton.setMaxWidth(Double.MAX_VALUE);
         newButton.setOnAction(e -> onNew.run());
+        Help.tip(newButton, Texts.get("home.newPattern.tip"));
         Button openButton = new Button(Texts.get("home.openProject"));
         openButton.setMaxWidth(Double.MAX_VALUE);
         openButton.setOnAction(e -> onOpen.run());
+        Help.tip(openButton, Texts.get("home.openProject.tip"));
         Label steps = new Label(Texts.get("home.steps"));
         steps.getStyleClass().add("secondaire");
         steps.setWrapText(true);
