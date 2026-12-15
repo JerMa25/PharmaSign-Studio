@@ -1,6 +1,7 @@
 package com.ledmatrix.presentation;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
 import javafx.application.Application;
@@ -8,6 +9,7 @@ import javafx.application.ColorScheme;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
+import javafx.scene.image.Image;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 
@@ -83,6 +85,7 @@ public final class LedMatrixApp extends Application {
             LOG.log(System.Logger.Level.WARNING, "theme.css introuvable : interface sans mise en forme");
         }
         followColorScheme(scene);
+        useIcon(stage);
         stage.setMinWidth(1024);   // D-07 : fenêtre d'au moins 1024 × 640
         stage.setMinHeight(640);
 
@@ -143,6 +146,35 @@ public final class LedMatrixApp extends Application {
                 ignored -> Appearance.dark(scene.getPreferences().getColorScheme() == ColorScheme.DARK);
         scene.getPreferences().colorSchemeProperty().subscribe(update);
         Platform.getPreferences().colorSchemeProperty().subscribe(update);
+    }
+
+    /**
+     * Icône de l'application (croix de pharmacie sur une matrice de LED, vert de Proteus), sur la
+     * fenêtre principale et sur chaque dialogue ouvert ensuite. Source : icone/icone.svg ; 16 et 24 px
+     * sont dessinés au pixel près pour rester nets dans la barre de titre et la barre des tâches.
+     */
+    private static void useIcon(Stage stage) {
+        List<Image> icons = new java.util.ArrayList<>();
+        for (int size : new int[] {16, 24, 32, 48, 64, 128, 256, 512}) {
+            var url = LedMatrixApp.class.getResource("icone/icone-" + size + ".png");
+            if (url != null) {
+                icons.add(new Image(url.toExternalForm()));
+            }
+        }
+        if (icons.isEmpty()) {
+            LOG.log(System.Logger.Level.WARNING, "icône introuvable : icône par défaut du système");
+            return;
+        }
+        stage.getIcons().setAll(icons);
+        Window.getWindows().addListener((javafx.collections.ListChangeListener<Window>) change -> {
+            while (change.next()) {
+                for (Window window : change.getAddedSubList()) {
+                    if (window instanceof Stage dialog && dialog.getIcons().isEmpty()) {
+                        dialog.getIcons().setAll(icons);
+                    }
+                }
+            }
+        });
     }
 
     /** « Ouvrir le dossier » (maquette 10) ; si le système refuse, on indique où se trouve le fichier. */
