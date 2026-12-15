@@ -230,9 +230,9 @@ class JsonProjectRepositoryTest {
     }
 
     @Test
-    @DisplayName("TC-24 : schemaVersion inconnue (2) → UNSUPPORTED_SCHEMA_VERSION, rejet propre")
+    @DisplayName("TC-24 : schemaVersion inconnue (3) → UNSUPPORTED_SCHEMA_VERSION, rejet propre")
     void versionFuture() throws IOException {
-        Path file = write("futur.ledproj", SDD_EXAMPLE.replace("\"schemaVersion\": 1", "\"schemaVersion\": 2"));
+        Path file = write("futur.ledproj", SDD_EXAMPLE.replace("\"schemaVersion\": 1", "\"schemaVersion\": 3"));
         assertEquals(ErrorCode.UNSUPPORTED_SCHEMA_VERSION,
                 assertThrows(OperationException.class, () -> repository.load(file)).code());
     }
@@ -280,6 +280,51 @@ class JsonProjectRepositoryTest {
     }
 
     // ---------- outils ----------
+
+    @Test
+    @DisplayName("Projet animé : schéma 2, les 3 images et la vitesse reviennent à l'identique")
+    void allerRetourAnimation() throws IOException {
+        Project cross = croix8x8();
+        Pattern second = new Pattern(UUID.randomUUID(), "Croix", PatternOrigin.GRAPHICAL, new MatrixConfiguration(8, 8), null);
+        second.setCellState(0, 0, CellState.ON);
+        Pattern third = new Pattern(UUID.randomUUID(), "Croix", PatternOrigin.GRAPHICAL, new MatrixConfiguration(8, 8), null);
+        Project animated = new Project(cross.id(), cross.name(), 2, cross.createdAt(), cross.modifiedAt(),
+                java.util.List.of(cross.pattern(), second, third), 4);
+        Path file = dir.resolve("anim.ledproj");
+        repository.save(animated, file);
+        assertEquals(2, JsonMapper.builder().build().readTree(Files.readString(file)).get("schemaVersion").asInt());
+
+        Project reread = repository.load(file);
+        assertEquals(3, reread.frames().size());
+        assertEquals(4, reread.imagesPerStep());
+        for (int i = 0; i < 3; i++) {
+            assertEquals(cells(animated.frames().get(i)), cells(reread.frames().get(i)), "image " + (i + 1));
+        }
+    }
+
+    @Test
+    @DisplayName("Projet d'une seule image, vitesse automatique : toujours le schéma 1 du SDD, sans objet animation")
+    void sansAnimationResteEnSchema1() throws IOException {
+        Path file = dir.resolve("simple.ledproj");
+        repository.save(croix8x8(), file);
+        JsonNode root = JsonMapper.builder().build().readTree(Files.readString(file));
+        assertEquals(1, root.get("schemaVersion").asInt());
+        assertNull(root.get("animation"));
+    }
+
+    @Test
+    @DisplayName("Schéma 2 sans objet animation, ou avec une image de mauvaise taille : PROJECT_UNREADABLE")
+    void animationCorrompue() throws IOException {
+        Path missing = write("sans.ledproj", SDD_EXAMPLE.replace("\"schemaVersion\": 1", "\"schemaVersion\": 2"));
+        assertEquals(ErrorCode.PROJECT_UNREADABLE, assertThrows(OperationException.class, () -> repository.load(missing)).code());
+        Project cross = croix8x8();
+        Project animated = new Project(cross.id(), cross.name(), 2, cross.createdAt(), cross.modifiedAt(),
+                java.util.List.of(cross.pattern(), cross.pattern()), 0);
+        Path file = dir.resolve("abime.ledproj");
+        repository.save(animated, file);
+        Files.writeString(file, Files.readString(file).replaceFirst("(\"frames\"\\s*:\\s*\\[\\s*\\[\\s*\")0", "$1"));
+        assertEquals(ErrorCode.PROJECT_UNREADABLE, assertThrows(OperationException.class, () -> repository.load(file)).code());
+    }
 
     private static Project croix8x8() {
         Pattern p = new Pattern(UUID.randomUUID(), "Croix", PatternOrigin.GRAPHICAL, new MatrixConfiguration(8, 8), null);

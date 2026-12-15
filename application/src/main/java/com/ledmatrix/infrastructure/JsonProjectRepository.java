@@ -16,6 +16,8 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import tools.jackson.core.JacksonException;
@@ -39,6 +41,14 @@ public final class JsonProjectRepository implements ProjectRepositoryPort {
 
     public static final String FORMAT = "led-matrix-project";
     public static final int SCHEMA_VERSION = 1;
+    /**
+     * Schéma 2 (complément au SDD) : le schéma 1, plus un objet « animation » (vitesse et images 2 à n).
+     * Il n'est écrit que pour un projet animé ; une version antérieure de l'application refuse alors
+     * le fichier (MSG-15) au lieu d'en perdre les images en silence.
+     */
+    public static final int ANIMATED_SCHEMA_VERSION = 2;
+    /** Plus d'images que les 256 lues par le plus grand montage n'aurait pas de sens : fichier refusé. */
+    static final int MAX_FRAMES = 256;
 
     private final String applicationVersion;
     /**
@@ -84,7 +94,7 @@ public final class JsonProjectRepository implements ProjectRepositoryPort {
 
         ObjectNode root = mapper.createObjectNode();
         root.put("format", FORMAT);
-        root.put("schemaVersion", SCHEMA_VERSION);
+        root.put("schemaVersion", project.isAnimated() ? ANIMATED_SCHEMA_VERSION : SCHEMA_VERSION);
 
         ObjectNode metadata = root.putObject("metadata");
         metadata.put("projectId", project.id().toString());
@@ -106,7 +116,21 @@ public final class JsonProjectRepository implements ProjectRepositoryPort {
         } else {
             patternNode.put("sourceText", pattern.sourceText());
         }
-        ArrayNode cells = patternNode.putArray("cells");
+        writeCells(patternNode.putArray("cells"), pattern);
+        if (project.isAnimated()) {
+            ObjectNode animation = root.putObject("animation");
+            animation.put("imagesPerStep", project.imagesPerStep());
+            ArrayNode frames = animation.putArray("frames");   // images 2 à n ; l'image 1 est « pattern »
+            for (Pattern frame : project.frames().subList(1, project.frames().size())) {
+                writeCells(frames.addArray(), frame);
+            }
+        }
+        return root;
+    }
+
+    /** Une chaîne de « 0 » et « 1 » par ligne. */
+    private static void writeCells(ArrayNode cells, Pattern pattern) {
+        MatrixConfiguration matrix = pattern.matrixConfiguration();
         for (int r = 0; r < matrix.rows(); r++) {
             StringBuilder line = new StringBuilder(matrix.columns());
             for (int c = 0; c < matrix.columns(); c++) {
@@ -114,7 +138,6 @@ public final class JsonProjectRepository implements ProjectRepositoryPort {
             }
             cells.add(line.toString());
         }
-        return root;
     }
 
     // =====================================================================
@@ -151,7 +174,7 @@ public final class JsonProjectRepository implements ProjectRepositoryPort {
             throw unreadable(name, "format inattendu", null);
         }
         int version = integer(root, "schemaVersion", name);
-        if (version != SCHEMA_VERSION) {
+        if (version != SCHEMA_VERSION && version != ANIMATED_SCHEMA_VERSION) {
             throw new OperationException(OperationError.of(ErrorCode.UNSUPPORTED_SCHEMA_VERSION, "name", name, "version", version));
         }
 
@@ -177,7 +200,30 @@ public final class JsonProjectRepository implements ProjectRepositoryPort {
         String sourceText = optionalText(patternNode, "sourceText", name);
 
         Pattern pattern = new Pattern(patternId, patternName, origin, matrix, sourceText);
-        JsonNode cells = patternNode.get("cells");
+        readCells(patternNode.get("cells"), pattern, name);
+        if (version == SCHEMA_VERSION) {
+            return new Project(projectId, projectName, version, createdAt, modifiedAt, pattern);
+        }
+
+        JsonNode animation = object(root, "animation", name);
+        int imagesPerStep = integer(animation, "imagesPerStep", name);
+        JsonNode framesNode = animation.get("frames");
+        if (imagesPerStep < 0 || framesNode == null || !framesNode.isArray() || framesNode.size() + 1 > MAX_FRAMES) {
+            throw unreadable(name, "animation incohérente", null);
+        }
+        List<Pattern> frames = new ArrayList<>(framesNode.size() + 1);
+        frames.add(pattern);
+        for (JsonNode frameCells : framesNode) {
+            Pattern frame = new Pattern(UUID.randomUUID(), patternName, PatternOrigin.GRAPHICAL, matrix, null);
+            readCells(frameCells, frame, name);
+            frames.add(frame);
+        }
+        return new Project(projectId, projectName, version, createdAt, modifiedAt, frames, imagesPerStep);
+    }
+
+    /** Lecture stricte des lignes de « 0 » et « 1 » d'une image. */
+    private static void readCells(JsonNode cells, Pattern pattern, String name) {
+        int rows = pattern.matrixConfiguration().rows(), columns = pattern.matrixConfiguration().columns();
         if (cells == null || !cells.isArray() || cells.size() != rows) {
             throw unreadable(name, "nombre de lignes différent de rows", null);
         }
@@ -197,7 +243,6 @@ public final class JsonProjectRepository implements ProjectRepositoryPort {
                 }
             }
         }
-        return new Project(projectId, projectName, version, createdAt, modifiedAt, pattern);
     }
 
     // ---------- petites fonctions de lecture stricte ----------
