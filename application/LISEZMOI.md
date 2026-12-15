@@ -13,7 +13,7 @@ JDK 25 ; Maven et JavaFX sont téléchargés automatiquement par le wrapper :
 
 ```
 ./mvnw javafx:run    (Windows : .\mvnw.cmd javafx:run)   lancer l'application
-./mvnw test          (Windows : .\mvnw.cmd test)         lancer les 441 tests (2 ignorés sans les fichiers du montage)
+./mvnw test          (Windows : .\mvnw.cmd test)         lancer les 489 tests (2 ignorés sans les fichiers du montage)
 ```
 
 Toutes les commandes se lancent depuis ce dossier `application/`.
@@ -22,10 +22,10 @@ Toutes les commandes se lancent depuis ce dossier `application/`.
 
 | Paquet | Contenu |
 | - | - |
-| `com.ledmatrix.domain` | Modèle (F-1), convention d'encodage, moteur binaire `LogicalBinaryEncoderImpl`, adaptation au montage (`HardwareAdapter` : `SingleEpromPanelAdapter`, actif, 1 EPROM U7 ; `TwoEpromPanelAdapter`, 2 EPROM U4 et U5), services de matrice et de motif, convertisseur de texte |
+| `com.ledmatrix.domain` | Modèle (F-1), convention d'encodage, moteur binaire `LogicalBinaryEncoderImpl`, adaptation au montage (`HardwareAdapter` : `SingleEpromPanelAdapter`, actif, 1 EPROM U7 ; `TwoEpromPanelAdapter`, 2 EPROM U4 et U5), composition des animations (`PlaybackComposer`), services de matrice et de motif, convertisseur de texte |
 | `com.ledmatrix.application` | Les 9 cas d'utilisation (F-2), les ports, la validation et les messages (C12), les projets récents |
-| `com.ledmatrix.infrastructure` | `.ledproj` (Jackson 3), `.bin` (écriture sûre), police 5 × 7, bibliothèque de 30 motifs, préférences |
-| `com.ledmatrix.presentation` | Interface JavaFX, d'après les maquettes du membre 3 : accueil, espace de travail, texte, bibliothèque, export, aide |
+| `com.ledmatrix.infrastructure` | `.ledproj` (Jackson 3, schémas 1 et 2), `.bin` (écriture sûre), police 5 × 7, bibliothèque de 30 motifs, préférences |
+| `com.ledmatrix.presentation` | Interface JavaFX, d'après les maquettes du membre 3 : accueil, espace de travail, texte, bibliothèque, animation, export, aide |
 | `com.ledmatrix.Launcher` | Classe de démarrage : assemble les couches et injecte les dépendances |
 
 Tests : `src/test/unit`, `src/test/integration`, `src/test/acceptance` (dont CA-03 : 14 vecteurs de référence, avec `C8 60 B8` et `AA C0` du SDD).
@@ -72,3 +72,39 @@ Les couleurs sont celles du document UX (section 5) : 20 jetons, chacun avec une
 
 Le montage choisi et la teinte sont des préférences locales (`java.util.prefs`, nœud `com/ledmatrix/generateur-led` :
 sous Linux `~/.java/.userPrefs`, sous Windows le registre de l'utilisateur). Elles ne contiennent aucune donnée personnelle.
+
+## Animations et vitesse
+
+Onglet **Animation** : un motif peut compter plusieurs images (256 au plus). La grille modifie l'image choisie dans la
+liste ; « Ajouter une image » copie l'image choisie. Toutes les images ont la taille de la matrice (le panneau).
+
+- Vitesse automatique : les étapes se partagent toutes les images lues par le montage (comportement d'avant).
+- Vitesse réglée : chaque étape (image d'animation, ou position d'un texte défilant) est tenue N images du circuit.
+  Le cycle est répété autant de fois qu'il tient dans les images lues ; le reste est éteint.
+- La durée en secondes n'est affichée que si l'horloge du montage est connue : 102,4 ms par image pour U4 + U5
+  (2 500 Hz / 16 / 16, mesuré en simulation Proteus : 64 images en 6,55 s), inconnue pour U7.
+  Sur le montage réel, elle suit son horloge.
+- « Lire l'aperçu » joue dans l'aperçu LED ce que le panneau montrera.
+
+`PlaybackComposer` adapte chaque étape comme une image fixe avec l'adaptateur du montage, puis recopie les images.
+Ses tests vérifient qu'il donne, octet pour octet, le défilement de `TwoEpromPanelAdapter` et les images fixes des
+deux montages. Un projet animé ou à vitesse réglée est enregistré en schéma 2 (objet `animation`) ; un projet d'une
+image en vitesse automatique reste en schéma 1, lisible par les versions précédentes. Une version précédente refuse
+un schéma 2 (MSG-15) au lieu de perdre des images en silence.
+
+## Textes de l'interface et noms (UXD D-18)
+
+- Tous les textes affichés sont dans `src/main/resources/messages/interface.properties`, lus par `Texts` ;
+  les messages d'erreur restent dans `messages/erreurs.properties`. Pour l'anglais : ajouter
+  `interface_en.properties` et `erreurs_en.properties`, sans toucher au code.
+- Paramètres nommés `{nom}` ; pluriels en `.one` (0 ou 1) et `.many`.
+- Ponctuation française : espace insécable avant `: ; ! ?` et dans les guillemets « ». `TextsTest` vérifie que chaque
+  clé employée existe, que chaque texte sert, et cette ponctuation.
+- Code en anglais (classes, méthodes, constantes, clés), interface en français. Les commentaires et les noms des
+  méthodes de test restent en français, comme les phrases de `@DisplayName`.
+
+## Icône
+
+`src/main/resources/com/ledmatrix/presentation/icone/` : une croix de pharmacie sur une matrice de 7 × 7 LED, dans le
+vert de `MATRIX-8X8-GREEN` (`icone.svg`, et les PNG de 16 à 512 px). L'application la donne à toutes ses fenêtres.
+Sous GNOME, la vue d'ensemble l'affiche si un lanceur `.desktop` porte `StartupWMClass=com.ledmatrix.presentation.LedMatrixApp`.
