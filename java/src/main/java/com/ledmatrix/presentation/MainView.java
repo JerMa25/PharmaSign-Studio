@@ -1,0 +1,719 @@
+package com.ledmatrix.presentation;
+
+import com.ledmatrix.application.validation.Dimensions;
+import com.ledmatrix.application.validation.OperationException;
+import com.ledmatrix.domain.HardwareAdaptedOutput;
+import com.ledmatrix.domain.HardwareMemory;
+import com.ledmatrix.presentation.WorkspaceModel.Tool;
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.function.Consumer;
+import javafx.application.Platform;
+import javafx.collections.FXCollections;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Parent;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuBar;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Separator;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.ToolBar;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
+import javafx.stage.Stage;
+
+/**
+ * Espace de travail (SCR-03, maquettes 3, 4 et 7). Reprend la disposition du prototype de Tasse
+ * (outils à gauche, grille au centre, aperçu et binaire à droite) et la complète d'après ses
+ * maquettes : menus, barre d'outils, étapes 1 à 4, tableau Ligne / Bits / Hexadécimal, barre
+ * d'état, enregistrer / ouvrir, rétablir. Toute action passe par WorkspaceModel.
+ */
+final class MainView {
+
+    /** Une ligne du tableau « Données binaires » : une adresse de l'image affichée, un octet par mémoire du montage. */
+    record BinaryRow(String address, List<String> bytes, String leds) {
+    }
+
+    private final Stage stage;
+    private final WorkspaceModel model;
+    private final BorderPane root = new BorderPane();
+    private final GridView grid = new GridView();
+    private final MatrixCanvas preview = new MatrixCanvas(true);
+    private final TableView<BinaryRow> table = new TableView<>();
+    private final ToggleGroup tools = new ToggleGroup();
+    private final Label gridTitle = new Label();
+    private final Label previewCount = new Label();
+    private final Label binarySize = new Label();
+    /** Image du montage affichée dans le tableau (défilement : 1 à la longueur du cycle). */
+    private final javafx.scene.control.Spinner<Integer> imageSpinner = new javafx.scene.control.Spinner<>(1, 1, 1);
+    private final Label imageInfo = new Label();
+    private final Label tableMessage = new Label();
+    private HardwareAdaptedOutput shownOutput;
+    private final Label statusMatrix = new Label();
+    private final Label statusLit = new Label();
+    private final Label statusPosition = new Label();
+    private final Label statusSaved = new Label();
+    private final Label zoomLabel = new Label();
+    private final Button undoButton = new Button("↶");
+    private final Button redoButton = new Button("↷");
+    private final Consumer<Path> openFolder;
+    private final Runnable showHome;
+    private final ErrorReporter errors;
+    private final Button[] steps = new Button[4];
+    private final Zoom zoom = new Zoom();
+    private TabPane tabs;
+    private LibraryPanel library;
+    private TextPanel textPanel;
+    private Region left;
+    private Region right;
+    private Path lastExportFolder;
+    /** Vrai après un export réussi, jusqu'à la prochaine modification (étape 4 cochée). */
+    private boolean exported;
+    private boolean refreshPending;
+    private int shownRows = -1;
+    private int shownColumns = -1;
+    private int cursorRow = -1;
+    private int cursorCol = -1;
+    /** Vrai quand l'utilisateur a choisi une ligne du tableau (étape 3 cochée). */
+    private boolean verified;
+
+    MainView(Stage stage, WorkspaceModel model, Consumer<Path> openFolder, Runnable showHome, ErrorReporter errors) {
+        this.errors = errors;
+        this.stage = stage;
+        this.model = model;
+        this.openFolder = openFolder;
+        this.showHome = showHome;
+        root.setTop(new VBox(menus(), toolbar()));
+        root.setLeft(leftPanel());
+        root.setCenter(center());
+        root.setRight(rightPanel());
+        root.setBottom(statusBar());
+        model.addListener(this::modelChanged);
+        root.addEventFilter(KeyEvent.KEY_PRESSED, this::zoomKeys);
+        // UXD tableau 11 : de 1024 à 1440 px, panneaux latéraux de largeur réduite
+        stage.widthProperty().addListener((o, a, w) -> adaptPanels(w.doubleValue()));
+        adaptPanels(stage.getWidth());
+        // Un seul rafraîchissement par image affichée, même si un glissé change 20 cases entre deux images
+        root.sceneProperty().addListener((o, oldScene, scene) -> {
+            if (scene != null) {
+                scene.addPreLayoutPulseListener(() -> {
+                    if (refreshPending) {
+                        refresh();
+                    }
+                });
+            }
+        });
+    }
+
+    private void modelChanged() {
+        exported = false;
+        refreshPending = true;
+        if (root.getScene() == null) {
+            refresh();
+        } else {
+            Platform.requestNextPulse();
+        }
+    }
+
+    private void adaptPanels(double width) {
+        boolean compact = width < 1440;
+        left.setPrefWidth(compact ? 300 : 340);
+        right.setPrefWidth(compact ? 320 : 400);
+    }
+
+    /** Ctrl+plus (aussi « = » et pavé numérique, pour les claviers AZERTY), Ctrl+moins, Ctrl+0 (UXD § 6.2). */
+    private void zoomKeys(KeyEvent e) {
+        if (!e.isShortcutDown() || !model.hasPattern()) {
+            return;
+        }
+        KeyCode k = e.getCode();
+        if (k == KeyCode.PLUS || k == KeyCode.ADD || k == KeyCode.EQUALS || "+".equals(e.getText())) {
+            zoom(+1);
+        } else if (k == KeyCode.MINUS || k == KeyCode.SUBTRACT || "-".equals(e.getText())) {
+            zoom(-1);
+        } else if (k == KeyCode.DIGIT0 || k == KeyCode.NUMPAD0 || "0".equals(e.getText()) || "à".equals(e.getText())) {
+            zoom(0);
+        } else {
+            return;
+        }
+        e.consume();
+    }
+
+    Parent root() {
+        return root;
+    }
+
+    // ------------------------------------------------------------------ construction
+
+    private MenuBar menus() {
+        Menu file = new Menu("Fichier");
+        file.getItems().addAll(
+                item("Nouveau motif…", "Shortcut+N", this::newPattern),
+                item("Ouvrir un projet…", "Shortcut+O", this::openProject),
+                item("Enregistrer", "Shortcut+S", this::save),
+                item("Enregistrer sous…", "Shortcut+Shift+S", this::saveAs),
+                item("Exporter pour le montage (" + HardwareTexts.names(model.hardware()) + ")…", "Shortcut+E", this::export),
+                new javafx.scene.control.SeparatorMenuItem(),
+                item("Retour à l'accueil", null, () -> {
+                    if (confirmDiscard()) {
+                        model.closeDocument();   // sinon « Enregistrer ? » serait reposé au prochain « Nouveau »
+                        showHome.run();
+                    }
+                }),
+                item("Quitter", "Shortcut+Q", () -> {
+                    if (confirmDiscard()) {   // stage.close() ne passe pas par la demande de fermeture
+                        stage.close();
+                    }
+                }));
+        Menu edit = new Menu("Édition");
+        edit.getItems().addAll(
+                item("Annuler", "Shortcut+Z", model::undo),
+                item("Rétablir", "Shortcut+Y", model::redo),
+                item("Effacer la grille", null, model::clear),
+                item("Inverser le motif", null, model::invert));
+        Menu matrix = new Menu("Matrice");
+        matrix.getItems().add(item("Changer les dimensions…", null, this::resize));
+        Menu view = new Menu("Affichage");
+        view.getItems().addAll(item("Zoom avant", "Shortcut+PLUS", () -> zoom(+1)), item("Zoom arrière", "Shortcut+MINUS", () -> zoom(-1)),
+                item("Zoom 100 %", "Shortcut+0", () -> zoom(0)));
+        Menu help = new Menu("Aide");
+        help.getItems().add(item("Raccourcis clavier", "F1", this::shortcuts));
+        return new MenuBar(file, edit, matrix, view, help);
+    }
+
+    private MenuItem item(String text, String accelerator, Runnable action) {
+        MenuItem i = new MenuItem(text);
+        if (accelerator != null) {
+            i.setAccelerator(KeyCombination.keyCombination(accelerator));
+        }
+        i.setOnAction(e -> guarded(action));
+        return i;
+    }
+
+    private ToolBar toolbar() {
+        undoButton.setOnAction(e -> guarded(model::undo));
+        redoButton.setOnAction(e -> guarded(model::redo));
+        undoButton.setAccessibleText("Annuler");
+        redoButton.setAccessibleText("Rétablir");
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        return new ToolBar(
+                button("Nouveau", this::newPattern), button("Ouvrir", this::openProject), button("Enregistrer", this::save),
+                new Separator(), undoButton, redoButton,
+                new Separator(), button("−", () -> zoom(-1)), zoomLabel, button("+", () -> zoom(+1)),
+                spacer, step(0, "1. Matrice", this::resize), step(1, "2. Motif", this::goToDrawing),
+                step(2, "3. Vérifier", this::goToBinary), step(3, "4. Exporter", this::export));
+    }
+
+    /** Les étapes sont aussi des raccourcis (D-06) : chaque bouton mène à son étape. */
+    private Button step(int i, String text, Runnable action) {
+        steps[i] = button(text, action);
+        steps[i].getStyleClass().add("etape");
+        steps[i].setUserData(text);
+        return steps[i];
+    }
+
+    private void goToDrawing() {
+        tabs.getSelectionModel().select(0);
+        grid.requestFocus();
+    }
+
+    /** Étape 3 : sélectionne la 1re ligne du tableau des octets du montage. */
+    private void goToBinary() {
+        table.requestFocus();
+        table.getSelectionModel().select(0);
+        table.scrollTo(0);
+    }
+
+    /** Barre d'étapes (D-06) : étapes faites cochées, étape en cours encadrée. */
+    private void refreshSteps() {
+        boolean[] done = {true, model.litCount() > 0, verified || exported, exported};
+        int current = -1;
+        for (int i = 0; i < 4 && current < 0; i++) {
+            if (!done[i]) {
+                current = i;
+            }
+        }
+        for (int i = 0; i < 4; i++) {
+            String base = (String) steps[i].getUserData();
+            steps[i].setText(done[i] ? "✓ " + base : base);
+            steps[i].getStyleClass().setAll("button", "etape", i == current ? "etape-active" : done[i] ? "etape-faite" : "etape");
+        }
+    }
+
+    private Region leftPanel() {
+        Label toolsTitle = new Label("Outil de clic sur la grille");
+        VBox draw = new VBox(8, toolsTitle,
+                tool("Basculer (Allumer / Éteindre)  B", Tool.TOGGLE, true),
+                tool("Allumer  A", Tool.ON, false),
+                tool("Éteindre  E", Tool.OFF, false),
+                new Separator(), new Label("Actions rapides"),
+                button("Inverser le motif", model::invert),
+                button("Effacer la grille", model::clear),
+                hint("Cliquez ou glissez sur les cases pour allumer ou éteindre les LED. "
+                        + "Au clavier : flèches pour se déplacer, Espace pour appliquer l'outil."));
+        draw.getStyleClass().add("panneau");
+        draw.getChildren().stream().filter(n -> n instanceof Region).forEach(n -> ((Region) n).setMaxWidth(Double.MAX_VALUE));
+        Tab drawTab = new Tab("Dessiner", scrollable(draw));
+        library = new LibraryPanel(model, stage);
+        Tab libraryTab = new Tab("Bibliothèque", scrollable(library));
+        libraryTab.setOnSelectionChanged(e -> {
+            if (libraryTab.isSelected()) {
+                library.reload();
+            }
+        });
+        textPanel = new TextPanel(model);
+        Tab textTab = new Tab("Texte", scrollable(textPanel));
+        tabs = new TabPane(drawTab, libraryTab, textTab);
+        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        left = tabs;
+        return tabs;
+    }
+
+    /** Petite fenêtre (1024 × 640) : le contenu se resserre, puis défile ; rien ne disparaît sous le bord. */
+    private static ScrollPane scrollable(Region content) {
+        ScrollPane s = new ScrollPane(content);
+        s.setFitToWidth(true);
+        s.setFitToHeight(true);
+        s.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        return s;
+    }
+
+    private Label hint(String text) {
+        Label l = new Label(text);
+        l.setWrapText(true);
+        l.getStyleClass().add("secondaire");
+        return l;
+    }
+
+    private ToggleButton tool(String text, Tool tool, boolean selected) {
+        ToggleButton t = new ToggleButton(text);
+        t.setUserData(tool);
+        t.setToggleGroup(tools);
+        t.setSelected(selected);
+        t.setMaxWidth(Double.MAX_VALUE);
+        return t;
+    }
+
+    private Tool currentTool() {
+        return tools.getSelectedToggle() == null ? Tool.TOGGLE : (Tool) tools.getSelectedToggle().getUserData();
+    }
+
+    private Region center() {
+        gridTitle.getStyleClass().add("titre-panneau");
+        grid.focusedProperty().addListener((o, a, b) -> refreshGrid());
+        grid.setOnCell((at, first) -> {
+            cursorRow = at[0];
+            cursorCol = at[1];
+            guarded(() -> {
+                if (first) {
+                    model.startStroke(at[0], at[1], currentTool());
+                } else {
+                    model.continueStroke(at[0], at[1]);
+                }
+            });
+        });
+        grid.setOnZoom(this::zoom);
+        grid.setOnKeyPressed(e -> {
+            if (!model.hasPattern()) {
+                return;
+            }
+            if (cursorRow < 0) {
+                cursorRow = 0;
+                cursorCol = 0;
+            }
+            boolean edge = e.isShortcutDown();   // Ctrl+flèches : bord de la grille (A11Y-04)
+            switch (e.getCode()) {
+                case UP -> cursorRow = edge ? 0 : Math.max(0, cursorRow - 1);
+                case DOWN -> cursorRow = edge ? model.rows() - 1 : Math.min(model.rows() - 1, cursorRow + 1);
+                case LEFT -> cursorCol = edge ? 0 : Math.max(0, cursorCol - 1);
+                case RIGHT -> cursorCol = edge ? model.columns() - 1 : Math.min(model.columns() - 1, cursorCol + 1);
+                case HOME -> cursorCol = 0;   // Début et Fin : début et fin de ligne (UXD § 6.2)
+                case END -> cursorCol = model.columns() - 1;
+                case SPACE, ENTER -> guarded(() -> model.startStroke(cursorRow, cursorCol, currentTool()));
+                case B -> tools.selectToggle(tools.getToggles().get(0));
+                case A -> tools.selectToggle(tools.getToggles().get(1));
+                case E -> {
+                    if (e.isShortcutDown()) {
+                        return;
+                    }
+                    tools.selectToggle(tools.getToggles().get(2));
+                }
+                default -> {
+                    return;
+                }
+            }
+            grid.ensureVisible(cursorRow, cursorCol);
+            refresh();
+            e.consume();
+        });
+        VBox box = new VBox(8, gridTitle, grid);
+        VBox.setVgrow(grid, Priority.ALWAYS);
+        box.setPadding(new Insets(12, 12, 8, 12));
+        return box;
+    }
+
+    private Region rightPanel() {
+        Label previewTitle = new Label("Aperçu LED");
+        previewTitle.getStyleClass().add("titre-panneau");
+        ScrollPane previewBox = new ScrollPane(new StackPane(preview));
+        previewBox.setPrefViewportHeight(180);
+        previewBox.setFitToWidth(true);
+        previewBox.setStyle("-fx-background: #111827;");
+
+        Label binaryTitle = new Label("Données binaires");
+        binaryTitle.getStyleClass().add("titre-panneau");
+        binarySize.getStyleClass().add("binaire");
+        // Une colonne par mémoire du montage : leur nombre et leurs titres viennent du profil.
+        List<TableColumn<BinaryRow, String>> columns = new java.util.ArrayList<>();
+        columns.add(column("Adresse", BinaryRow::address, 70));
+        List<HardwareMemory> memories = model.hardware().memories();
+        for (int i = 0; i < memories.size(); i++) {
+            int index = i;
+            HardwareMemory memory = memories.get(i);
+            columns.add(column(memory.name() + " (" + memory.leds() + ")", row -> row.bytes().get(index), 122));
+        }
+        columns.add(column("LED", BinaryRow::leds, 130));
+        table.getColumns().setAll(columns);
+        table.getStyleClass().add("binaire");
+        // Pas de colonnes rétrécies : le tableau défile plutôt que de tronquer les octets.
+        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+        tableMessage.setWrapText(true);
+        tableMessage.getStyleClass().add("message-erreur");
+        tableMessage.setPadding(new Insets(8));
+        table.setPlaceholder(tableMessage);
+        table.getSelectionModel().selectedIndexProperty().addListener((o, a, i) -> {
+            if (i.intValue() >= 0 && !verified) {
+                verified = true;
+                refreshSteps();
+            }
+        });
+        VBox.setVgrow(table, Priority.ALWAYS);
+
+        // Image du montage à afficher (un défilement en compte colonnes + 16).
+        imageSpinner.setEditable(true);
+        imageSpinner.setPrefWidth(90);
+        imageSpinner.valueProperty().addListener((o, a, v) -> {
+            if (shownOutput != null && v != null) {
+                refreshTable(shownOutput, v - 1);
+            }
+        });
+        imageInfo.getStyleClass().add("secondaire");
+        Label imageLabel = new Label("Image");
+        imageLabel.setMinWidth(Region.USE_PREF_SIZE);
+        imageSpinner.setMinWidth(Region.USE_PREF_SIZE);
+        HBox imageBar = new HBox(8, imageLabel, imageSpinner, imageInfo);
+        imageBar.setAlignment(Pos.CENTER_LEFT);
+
+        Button export = button("Exporter pour le montage", this::export);
+        export.getStyleClass().add("primaire");
+        export.setMaxWidth(Double.MAX_VALUE);
+        VBox box = new VBox(8, header(previewTitle, previewCount), previewBox, header(binaryTitle, binarySize), imageBar, table, export);
+        box.setPadding(new Insets(12));
+        right = box;
+        return box;
+    }
+
+    private HBox header(Label title, Label info) {
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        info.getStyleClass().add("secondaire");
+        return new HBox(title, spacer, info);
+    }
+
+    private static TableColumn<BinaryRow, String> column(String title, java.util.function.Function<BinaryRow, String> value, int width) {
+        TableColumn<BinaryRow, String> c = new TableColumn<>(title);
+        c.setCellValueFactory(d -> new javafx.beans.property.ReadOnlyStringWrapper(value.apply(d.getValue())));
+        c.setPrefWidth(width);
+        c.setSortable(false);
+        return c;
+    }
+
+    private Region statusBar() {
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox bar = new HBox(statusMatrix, statusLit, statusPosition, spacer, statusSaved);
+        bar.getStyleClass().add("barre-etat");
+        return bar;
+    }
+
+    private Button button(String text, Runnable action) {
+        Button b = new Button(text);
+        b.setOnAction(e -> guarded(action));
+        return b;
+    }
+
+    // ------------------------------------------------------------------ affichage
+
+    /** +1 zoom avant, −1 zoom arrière, 0 retour à 100 % (de 50 % à 400 %, UXD § 6.2). */
+    private void zoom(int direction) {
+        if (direction > 0) {
+            zoom.in();
+        } else if (direction < 0) {
+            zoom.out();
+        } else {
+            zoom.reset();
+        }
+        refresh();
+    }
+
+    private void refreshGrid() {
+        if (model.hasPattern()) {
+            grid.show(MatrixCanvas.Grid.of(model), zoom.cell(), cursorRow, cursorCol, -1,
+                    model.isBand() ? model.matrix().columns() : 0);
+        }
+    }
+
+    void refresh() {
+        refreshPending = false;
+        if (!model.hasPattern()) {
+            return;
+        }
+        if (cursorRow >= model.rows() || cursorCol >= model.columns()) {
+            cursorRow = cursorCol = -1;
+        }
+        boolean resized = model.rows() != shownRows || model.columns() != shownColumns;
+        refreshGrid();
+        preview.drawLeds(MatrixCanvas.Grid.of(model), model.columns() > 32 ? 5 : 10, model.isBand() ? model.matrix().columns() : 0);
+
+        int lit = model.litCount(), total = model.rows() * model.columns();
+        gridTitle.setText("Grille de dessin (" + model.rows() + " × " + model.columns() + ")");
+        previewCount.setText(lit + (lit > 1 ? " LED allumées" : " LED allumée"));
+        refreshBinary();
+
+        statusMatrix.setText("Matrice : " + model.matrix().rows() + " × " + model.matrix().columns()
+                + (model.isBand() ? " · bande de " + model.columns() + " colonnes" : ""));
+        statusLit.setText("LED allumées : " + lit + " / " + total);
+        statusPosition.setText("Position : " + (cursorRow < 0 ? "—" : "L" + (cursorRow + 1) + ", C" + (cursorCol + 1)));
+        statusSaved.setText(exported ? "Fichiers exportés" : model.isDirty() ? "Modifications non enregistrées"
+                : model.projectFile().isPresent() ? "Enregistré" : "Nouveau document");
+        statusSaved.getStyleClass().setAll("label", model.isDirty() && !exported ? "message-erreur" : "message-succes");
+        undoButton.setDisable(!model.canUndo());
+        redoButton.setDisable(!model.canRedo());
+        zoomLabel.setText(zoom.percent() + " %");
+        refreshSteps();
+        stage.setTitle((model.isDirty() ? model.documentName() + "*" : model.documentName()) + " — Générateur de motifs LED");
+        if (resized) {
+            shownRows = model.rows();
+            shownColumns = model.columns();
+            library.matrixChanged();
+            textPanel.matrixChanged();
+        }
+    }
+
+    /**
+     * Étape 3 : les octets réellement exportés pour le montage. Si le motif dépasse les limites du
+     * montage (trop de lignes ou de colonnes), le tableau affiche pourquoi.
+     */
+    private void refreshBinary() {
+        HardwareAdaptedOutput output;
+        try {
+            output = model.adapted();
+        } catch (OperationException e) {
+            shownOutput = null;
+            binarySize.setText("Non exportable");
+            tableMessage.setText(Dialogs.MESSAGES.message(e.error()));
+            table.getItems().clear();
+            imageSpinner.setDisable(true);
+            imageInfo.setText("");
+            return;
+        }
+        shownOutput = output;
+        binarySize.setText(HardwareTexts.size(output.profile()));
+        var factory = (javafx.scene.control.SpinnerValueFactory.IntegerSpinnerValueFactory) imageSpinner.getValueFactory();
+        int images = output.scrolling() ? output.cycleImages() : 1;
+        factory.setMax(images);
+        imageSpinner.setDisable(images == 1);
+        imageInfo.setText(output.scrolling() ? "/ " + images + " · défilement" : "fixe");
+        imageInfo.setTooltip(new javafx.scene.control.Tooltip(output.scrolling()
+                ? "Un passage du texte dure " + images + " images" + (output.repetitions() > 1 ? " ; il est répété " + output.repetitions() + " fois" : "")
+                        + " dans les " + output.profile().imagesRead() + " images lues par le montage."
+                : "La même image est recopiée dans toute la mémoire."));
+        refreshTable(output, Math.min(imageSpinner.getValue(), images) - 1);
+    }
+
+    /** Ne remplace que les lignes qui ont changé : la sélection et le défilement du tableau sont conservés. */
+    private void refreshTable(HardwareAdaptedOutput output, int image) {
+        List<BinaryRow> rows = BinaryRows.of(output, image);
+        if (table.getItems().size() != rows.size()) {
+            table.setItems(FXCollections.observableArrayList(rows));
+            return;
+        }
+        for (int i = 0; i < rows.size(); i++) {
+            if (!rows.get(i).equals(table.getItems().get(i))) {
+                table.getItems().set(i, rows.get(i));
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ actions
+
+    /**
+     * Exécute une action. Erreur prévue (OperationException) : message MSG-xx. Erreur imprévue :
+     * message générique et journal (ErrorReporter). Dans les deux cas, le modèle a gardé son
+     * dernier état valide, et la fenêtre reste utilisable (PR-07).
+     */
+    private void guarded(Runnable action) {
+        try {
+            action.run();
+        } catch (RuntimeException e) {
+            errors.report(e);
+        }
+    }
+
+    /** Avant de remplacer le document : propose d'enregistrer (SCR-11). Renvoie false si l'utilisateur annule. */
+    boolean confirmDiscard() {
+        if (!model.hasPattern() || !model.isDirty()) {
+            return true;
+        }
+        return switch (Dialogs.unsaved(stage, model.documentName())) {
+            case CANCEL -> false;
+            case DISCARD -> true;
+            case SAVE -> {
+                save();
+                yield !model.isDirty();
+            }
+        };
+    }
+
+    /** Renvoie vrai si un nouveau motif a été créé (l'accueil passe alors à l'espace de travail). */
+    boolean newPattern() {
+        if (!confirmDiscard()) {
+            return false;
+        }
+        int r = model.hasPattern() ? model.matrix().rows() : 8, c = model.hasPattern() ? model.matrix().columns() : 8;
+        NewMatrixDialog dialog = new NewMatrixDialog(model, "Nouvelle matrice", r, c);
+        dialog.initOwner(stage);
+        var d = dialog.showAndWait();
+        if (d.isEmpty()) {
+            return false;
+        }
+        try {
+            model.newMatrix(d.get().rows(), d.get().columns());
+            return true;
+        } catch (OperationException e) {
+            Dialogs.error(stage, "Opération impossible", e);
+            return false;
+        }
+    }
+
+    private void resize() {
+        NewMatrixDialog dialog = new NewMatrixDialog(model, "Changer les dimensions", model.matrix().rows(), model.matrix().columns());
+        dialog.initOwner(stage);
+        dialog.showAndWait().ifPresent(this::resizeTo);
+    }
+
+    /** SCR-09 (maquette 9) : annonce les LED perdues avant de couper. */
+    private void resizeTo(Dimensions d) {
+        int lost = model.ledsLostByResize(d.rows(), d.columns());
+        if (lost > 0 && !Dialogs.confirm(stage, "Attention : " + lost + " LED allumées seront perdues",
+                "La nouvelle taille (" + d.rows() + " × " + d.columns() + ") est plus petite que le motif actuel. "
+                        + "Les LED situées au-delà de la ligne " + d.rows() + " ou de la colonne " + d.columns()
+                        + " seront coupées. Vous pourrez annuler (Ctrl+Z).", "Redimensionner")) {
+            return;
+        }
+        guarded(() -> model.resize(d.rows(), d.columns()));
+    }
+
+    /** Renvoie vrai si un projet a été ouvert. */
+    boolean openProject() {
+        if (!confirmDiscard()) {
+            return false;
+        }
+        FileChooser chooser = chooser("Ouvrir un projet", "Projet LED (*.ledproj)", "*.ledproj");
+        File f = chooser.showOpenDialog(stage);
+        return f != null && openFile(f.toPath());
+    }
+
+    /** Ouvre un .ledproj ; une erreur (MSG-08, MSG-09, MSG-15) est affichée et le document courant reste intact. */
+    boolean openFile(Path path) {
+        try {
+            model.open(path);
+            return true;
+        } catch (OperationException e) {
+            Dialogs.error(stage, "Ouverture impossible", e);
+            return false;
+        }
+    }
+
+    private void save() {
+        if (model.projectFile().isPresent()) {
+            guarded(() -> model.save(model.projectFile().get()));
+        } else {
+            saveAs();
+        }
+    }
+
+    private void saveAs() {
+        FileChooser chooser = chooser("Enregistrer le projet", "Projet LED (*.ledproj)", "*.ledproj");
+        chooser.setInitialFileName(model.suggestedBaseName() + ".ledproj");
+        File f = chooser.showSaveDialog(stage);
+        if (f != null) {
+            withExtension(f.toPath(), ".ledproj", path -> guarded(() -> model.save(path)));
+        }
+    }
+
+    /** Étape 4 : dialogue d'export de la maquette 10 (ExportDialog). */
+    private void export() {
+        Path folder = lastExportFolder != null ? lastExportFolder
+                : model.projectFile().map(p -> p.toAbsolutePath().getParent()).orElse(Path.of(System.getProperty("user.home")));
+        ExportDialog dialog = new ExportDialog(model, folder, openFolder);
+        dialog.initOwner(stage);
+        dialog.showAndWait().ifPresent(files -> {
+            lastExportFolder = files.paths().getFirst().toAbsolutePath().getParent();
+            exported = true;
+            refresh();
+            statusSaved.setText("Fichiers exportés : " + String.join(", ", files.paths().stream().map(f -> f.getFileName().toString()).toList()));
+        });
+    }
+
+    /**
+     * Ajoute l'extension si l'utilisateur l'a oubliée (question 6 de Tasse, tranchée par sa maquette 10).
+     * Le sélecteur du système ne voit pas le nom complété : on confirme nous-mêmes le remplacement (MSG-17).
+     */
+    private void withExtension(Path chosen, String extension, Consumer<Path> action) {
+        if (chosen.getFileName().toString().toLowerCase().endsWith(extension)) {
+            action.accept(chosen);
+            return;
+        }
+        Path target = chosen.resolveSibling(chosen.getFileName() + extension);
+        if (Files.exists(target) && !Dialogs.confirm(stage, "Remplacer le fichier ?",
+                "« " + target.getFileName() + " » existe déjà. Le remplacer ?", "Remplacer")) {
+            return;
+        }
+        action.accept(target);
+    }
+
+    private FileChooser chooser(String title, String description, String pattern) {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle(title);
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(description, pattern));
+        model.projectFile().map(Path::getParent).map(Path::toFile).filter(File::isDirectory).ifPresent(chooser::setInitialDirectory);
+        return chooser;
+    }
+
+    private void shortcuts() {
+        HelpDialog help = new HelpDialog();
+        help.initOwner(stage);
+        help.showAndWait();
+    }
+}

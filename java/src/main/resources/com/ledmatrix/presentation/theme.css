@@ -1,0 +1,46 @@
+/* Design System : jetons du document UX/UI, section 5 */
+.root {
+  -couleur-primaire: #1E3A5F; -couleur-texte: #111827; -couleur-texte-secondaire: #4B5563;
+  -couleur-fond: #FFFFFF; -couleur-fond-panneau: #F3F4F6; -couleur-bordure: #6B7280;
+  -couleur-erreur: #B91C1C; -couleur-succes: #15803D;
+  -fx-font-family: "Inter", "System"; -fx-font-size: 14px; -fx-background-color: -couleur-fond;
+}
+.label { -fx-text-fill: -couleur-texte; }
+.panneau { -fx-background-color: -couleur-fond-panneau; -fx-padding: 16; -fx-spacing: 8; }
+.button, .toggle-button {
+  -fx-min-height: 32; -fx-background-color: -couleur-fond; -fx-text-fill: -couleur-primaire;
+  -fx-border-color: -couleur-primaire; -fx-background-radius: 2; -fx-border-radius: 2;
+}
+.button:focused, .toggle-button:focused { -fx-border-color: #2563EB; -fx-border-width: 2; }
+.toggle-button:selected, .primaire { -fx-background-color: -couleur-primaire; -fx-text-fill: white; }
+.binaire { -fx-font-family: "JetBrains Mono", "Monospaced"; -fx-font-size: 13px; }
+
+/* Ajouts membre 4 (complément du prototype) : barre d'état, titres, messages sous les champs. */
+.barre-etat { -fx-background-color: -couleur-fond-panneau; -fx-padding: 4 16 4 16; -fx-spacing: 24; }
+.titre-panneau { -fx-font-weight: bold; -fx-font-size: 15px; }
+.secondaire { -fx-text-fill: -couleur-texte-secondaire; }
+.message-erreur { -fx-text-fill: -couleur-erreur; }
+.message-succes { -fx-text-fill: -couleur-succes; }
+.etape { -fx-padding: 4 10 4 10; -fx-border-color: -couleur-bordure; -fx-border-radius: 2; }
+.etape-active { -fx-border-color: -couleur-primaire; -fx-border-width: 2; -fx-text-fill: -couleur-primaire; }
+.format { -fx-pref-width: 140; -fx-pref-height: 56; -fx-alignment: center-left; }
+.message-avertissement { -fx-text-fill: #B45309; }
+.encadre-info { -fx-background-color: #EFF6FF; -fx-border-color: #2563EB; -fx-padding: 10; -fx-text-fill: -couleur-texte; }
+.encadre-succes { -fx-background-color: #F0FDF4; -fx-border-color: -couleur-succes; -fx-padding: 12; -fx-text-fill: -couleur-succes; }
+.encadre-erreur { -fx-background-color: #FEF2F2; -fx-border-color: -couleur-erreur; -fx-padding: 12; }
+.badge { -fx-background-color: -couleur-fond-panneau; -fx-border-color: #D1D5DB; -fx-padding: 2 6 2 6; -fx-font-family: "JetBrains Mono", "Monospaced"; }
+.vignette { -fx-pref-width: 118; -fx-padding: 8; }
+.fond-led { -fx-background-color: #111827; -fx-padding: 10; }
+.carte { -fx-background-color: -couleur-fond; -fx-border-color: #D1D5DB; }
+.titre-accueil { -fx-font-size: 22px; -fx-font-weight: bold; }
+.titre-ligne { -fx-font-weight: bold; }
+.ligne-recente { -fx-background-color: -couleur-fond; -fx-border-color: #E5E7EB; -fx-text-fill: -couleur-texte; -fx-padding: 10; }
+.ligne-recente:hover { -fx-background-color: #F3F4F6; }
+.carte-etape { -fx-background-color: -couleur-fond-panneau; -fx-border-color: #E5E7EB; -fx-padding: 10; }
+.suffixe { -fx-padding: 4 8 4 8; -fx-border-color: -couleur-bordure; -fx-background-color: -couleur-fond-panneau; }
+.etape-faite { -fx-border-color: -couleur-succes; -fx-text-fill: -couleur-succes; }
+.vignette:selected { -fx-background-color: #E8EEF7; -fx-border-color: -couleur-primaire; -fx-border-width: 2; }
+.vignette:selected .label { -fx-text-fill: -couleur-primaire; }
+
+/* Tableau binaire : titres de colonnes alignés à gauche (une ligne de 32 octets mesure plus de 2 000 px). */
+.table-view.binaire .column-header .label { -fx-alignment: center-left; -fx-padding: 0 6 0 6; }

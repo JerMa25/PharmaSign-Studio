@@ -1,0 +1,532 @@
+package com.ledmatrix.presentation;
+
+import com.ledmatrix.application.port.RecentProject;
+import com.ledmatrix.application.usecase.ExportedFiles;
+import com.ledmatrix.application.validation.Dimensions;
+import com.ledmatrix.application.validation.MatrixLimits;
+import com.ledmatrix.application.validation.OperationError;
+import com.ledmatrix.application.validation.ValidationResult;
+import com.ledmatrix.domain.BinaryRepresentation;
+import com.ledmatrix.domain.CellState;
+import com.ledmatrix.domain.HardwareAdaptedOutput;
+import com.ledmatrix.domain.HardwareProfile;
+import com.ledmatrix.domain.MatrixConfiguration;
+import com.ledmatrix.domain.Pattern;
+import com.ledmatrix.domain.PatternCategory;
+import com.ledmatrix.domain.PatternSummary;
+import com.ledmatrix.domain.Project;
+import com.ledmatrix.domain.TextInput;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Modèle de l'espace de travail (SCR-03) : l'état de l'écran et sa logique, SANS JavaFX.
+ *
+ * <p>Repris du prototype de Tasse (outils Basculer / Allumer / Éteindre, glissé, annuler limité à
+ * 50, inverser, effacer), mais branché sur les cas d'utilisation : le binaire vient de
+ * GenerateBinaryUseCase (moteur), les fichiers de Save/Open/ExportBinaryUseCase, le texte de
+ * ConvertTextToPatternUseCase, la bibliothèque de BrowsePatternLibrary/LoadPatternUseCase.</p>
+ *
+ * <p>Deux notions distinctes : la MATRICE (taille du panneau, choisie par l'utilisateur) et le
+ * MOTIF (ce qui est dessiné). Elles ne diffèrent que pour un texte plus large que la matrice,
+ * qui devient une bande (UXD D-02). L'historique mémorise les deux.</p>
+ *
+ * <p>Annuler / rétablir (D-04), redimensionner (SCR-09), adapter un motif (SCR-08) : propositions
+ * de l'UXD absentes du SDD ; elles sont faites ici, côté interface, par copie de motifs.</p>
+ */
+public final class WorkspaceModel {
+
+    /** Outil de clic sur la grille (UXD CMP-03). */
+    public enum Tool { TOGGLE, ON, OFF }
+
+    /** Les trois choix du dialogue « Adapter un motif » (SCR-08, maquette 8). */
+    public enum Placement { CENTER, TOP_LEFT, RESIZE_MATRIX }
+
+    /** Une entrée d'historique : le motif et la matrice d'alors. */
+    private record Snapshot(Pattern pattern, MatrixConfiguration matrix) {
+    }
+
+    static final int HISTORY_LIMIT = 50;
+    static final String UNTITLED = "Sans titre";
+    static final String PROJECT_EXTENSION = ".ledproj";
+
+    private final ApplicationServices app;
+    private final List<Runnable> listeners = new ArrayList<>();
+    private final Deque<Snapshot> undoStack = new ArrayDeque<>();
+    private final Deque<Snapshot> redoStack = new ArrayDeque<>();
+
+    private static final System.Logger LOG = System.getLogger(WorkspaceModel.class.getName());
+
+    private Pattern pattern;
+    private MatrixConfiguration matrix;
+    private Path projectFile;
+    private UUID projectId;
+    private Instant createdAt;
+    private boolean dirty;
+    private CellState strokeState;
+    private boolean strokeRemembered;
+
+    public WorkspaceModel(ApplicationServices app) {
+        this.app = Objects.requireNonNull(app);
+    }
+
+    // ------------------------------------------------------------------ écouteurs
+
+    /** La vue s'abonne ici pour se redessiner après chaque changement. */
+    public void addListener(Runnable listener) {
+        listeners.add(Objects.requireNonNull(listener));
+    }
+
+    /** Prévient toutes les vues, même si l'une d'elles échoue (la 1re erreur est relancée ensuite). */
+    private void changed() {
+        RuntimeException first = null;
+        for (Runnable listener : listeners) {
+            try {
+                listener.run();
+            } catch (RuntimeException e) {
+                if (first == null) {
+                    first = e;
+                }
+            }
+        }
+        if (first != null) {
+            throw first;
+        }
+    }
+
+    // ------------------------------------------------------------------ étape 1 : matrice
+
+    /** Bornes des dimensions (R-03, provisoires), pour les aides sous les champs. */
+    public MatrixLimits limits() {
+        return app.limits();
+    }
+
+    /** Contrôle des champs du dialogue « Nouvelle matrice » (MSG-01, MSG-02), sans exception. */
+    public ValidationResult<Dimensions> validateDimensions(String rows, String columns) {
+        return app.dimensionValidator().validate(rows, columns);
+    }
+
+    /** Nouveau motif vide (ConfigureMatrix puis CreateOrEditPattern). Lève OperationException si hors bornes. */
+    public void newMatrix(int rows, int columns) {
+        MatrixConfiguration config = app.configureMatrix().execute(rows, columns);
+        replaceDocument(app.editPattern().create(config), null, null, null);
+    }
+
+    public boolean hasPattern() {
+        return pattern != null;
+    }
+
+    public Pattern pattern() {
+        return requirePattern();
+    }
+
+    /** La matrice choisie par l'utilisateur (le panneau). */
+    public MatrixConfiguration matrix() {
+        requirePattern();
+        return matrix;
+    }
+
+    /** Vrai si le motif est une bande plus large que la matrice (texte trop long, D-02). */
+    public boolean isBand() {
+        return columns() > matrix().columns();
+    }
+
+    /** Lignes du motif affiché. */
+    public int rows() {
+        return requirePattern().matrixConfiguration().rows();
+    }
+
+    /** Colonnes du motif affiché (celles de la bande, s'il y en a une). */
+    public int columns() {
+        return requirePattern().matrixConfiguration().columns();
+    }
+
+    public boolean isOn(int row, int column) {
+        return requirePattern().cellAt(row, column).isOn();
+    }
+
+    public int litCount() {
+        return countLit(requirePattern(), 0, 0, rows(), columns());
+    }
+
+    // ------------------------------------------------------------------ étape 2 : dessin
+
+    /** Début d'un clic ou d'un glissé : une seule entrée d'historique pour tout le glissé. */
+    public void startStroke(int row, int column, Tool tool) {
+        if (!requirePattern().matrixConfiguration().contains(row, column)) {
+            strokeState = null;
+            return;
+        }
+        strokeState = switch (Objects.requireNonNull(tool)) {
+            case ON -> CellState.ON;
+            case OFF -> CellState.OFF;
+            case TOGGLE -> isOn(row, column) ? CellState.OFF : CellState.ON;
+        };
+        strokeRemembered = false;
+        paint(row, column);
+    }
+
+    /** Suite du glissé : même état que la 1re cellule. Hors grille : ignoré. */
+    public void continueStroke(int row, int column) {
+        if (strokeState != null && requirePattern().matrixConfiguration().contains(row, column)) {
+            paint(row, column);
+        }
+    }
+
+    /**
+     * Photographie prise au 1er changement RÉUSSI du glissé : un glissé sans effet, ou dont la
+     * 1re cellule échoue, ne laisse aucune trace dans l'historique.
+     */
+    private void paint(int row, int column) {
+        if ((strokeState == CellState.ON) != isOn(row, column)) {
+            Snapshot before = strokeRemembered ? null : snapshot();
+            app.editPattern().changeCellState(pattern, row, column, strokeState);   // une seule cellule : tout ou rien
+            if (before != null) {
+                remember(before);
+                strokeRemembered = true;
+            }
+            dirty = true;
+            changed();
+        }
+    }
+
+    public void clear() {
+        requirePattern();
+        modify(() -> app.editPattern().clear(pattern));
+    }
+
+    /** Inverser le motif (D-05) : pas d'opération dans le SDD, donc cellule par cellule via le cas d'utilisation. */
+    public void invert() {
+        requirePattern();
+        modify(() -> {
+            for (int r = 0; r < rows(); r++) {
+                for (int c = 0; c < columns(); c++) {
+                    app.editPattern().changeCellState(pattern, r, c, isOn(r, c) ? CellState.OFF : CellState.ON);
+                }
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------ texte (C06)
+
+    /** Caractères absents de la police, à surligner (MSG-03) ; n'empêchent pas la conversion. */
+    public List<OperationError> textWarnings(String text) {
+        return app.convertText().warnings(new TextInput(text));
+    }
+
+    /**
+     * Convertit le texte pour la matrice courante (ConvertTextToPatternUseCase) et remplace le motif
+     * (annulable). Erreurs MSG-04, MSG-13, MSG-14 : OperationException, motif intact.
+     */
+    public void convertText(String text) {
+        Pattern converted = app.convertText().execute(new TextInput(text), matrix());
+        modify(() -> pattern = converted);
+    }
+
+    // ------------------------------------------------------------------ bibliothèque (C04)
+
+    public List<PatternCategory> libraryCategories() {
+        return app.browseLibrary().findCategories();
+    }
+
+    public List<PatternSummary> libraryPatterns(String categoryId) {
+        return app.browseLibrary().findPatterns(categoryId);
+    }
+
+    /** Un motif de la bibliothèque, pour l'aperçu ou pour le poser (LoadPatternUseCase). */
+    public Pattern libraryPattern(String patternId) {
+        return app.loadPattern().execute(patternId);
+    }
+
+    /** Vrai si le motif n'a pas la taille de la matrice : il faut alors le dialogue SCR-08. */
+    public boolean needsAdaptation(Pattern libraryPattern) {
+        return !libraryPattern.matrixConfiguration().equals(matrix());
+    }
+
+    /** LED allumées qui seraient coupées (SCR-08 : « en cas de recadrage, le nombre de LED perdues est annoncé »). */
+    public int ledsLostByPlacement(Pattern source, Placement placement) {
+        if (placement == Placement.RESIZE_MATRIX) {
+            return 0;
+        }
+        MatrixConfiguration from = source.matrixConfiguration();
+        int[] at = origin(source, placement);
+        int top = Math.max(0, -at[0]), left = Math.max(0, -at[1]);
+        int bottom = Math.min(from.rows(), matrix().rows() - at[0]);
+        int right = Math.min(from.columns(), matrix().columns() - at[1]);
+        int kept = bottom > top && right > left ? countLit(source, top, left, bottom, right) : 0;
+        return countLit(source, 0, 0, from.rows(), from.columns()) - kept;
+    }
+
+    /** Pose un motif de la bibliothèque dans la matrice (annulable). RESIZE_MATRIX passe par ConfigureMatrixUseCase. */
+    public void placeLibraryPattern(Pattern source, Placement placement) {
+        Objects.requireNonNull(source);
+        MatrixConfiguration target = placement == Placement.RESIZE_MATRIX
+                ? app.configureMatrix().execute(source.matrixConfiguration().rows(), source.matrixConfiguration().columns())
+                : matrix();
+        int[] at = placement == Placement.RESIZE_MATRIX ? new int[] {0, 0} : origin(source, placement);
+        modify(() -> {
+            pattern = PatternCopies.placed(source, target, at[0], at[1], source.name(), source.origin(), source.sourceText());
+            matrix = target;
+        });
+    }
+
+    /** Coin haut gauche du motif dans la matrice : centré (négatif s'il dépasse) ou (0, 0). */
+    private int[] origin(Pattern source, Placement placement) {
+        if (placement != Placement.CENTER) {
+            return new int[] {0, 0};
+        }
+        MatrixConfiguration from = source.matrixConfiguration();
+        return new int[] {Math.floorDiv(matrix().rows() - from.rows(), 2), Math.floorDiv(matrix().columns() - from.columns(), 2)};
+    }
+
+    // ------------------------------------------------------------------ annuler / rétablir
+
+    public boolean canUndo() {
+        return !undoStack.isEmpty();
+    }
+
+    public boolean canRedo() {
+        return !redoStack.isEmpty();
+    }
+
+    public void undo() {
+        if (canUndo()) {
+            redoStack.push(snapshot());
+            restore(undoStack.pop());
+        }
+    }
+
+    public void redo() {
+        if (canRedo()) {
+            undoStack.push(snapshot());
+            restore(redoStack.pop());
+        }
+    }
+
+    private Snapshot snapshot() {
+        return new Snapshot(PatternCopies.copy(requirePattern()), matrix);
+    }
+
+    private void restore(Snapshot s) {
+        pattern = s.pattern();
+        matrix = s.matrix();
+        dirty = true;
+        changed();
+    }
+
+    /**
+     * Exécute une modification comme une TRANSACTION (SDD, gestion des erreurs : « dernier état
+     * valide conservé ») : on photographie l'état, on applique le changement ; s'il échoue en cours
+     * de route, on remet la photographie et on relance l'erreur. L'historique et l'indicateur
+     * « modifié » ne changent qu'en cas de succès.
+     */
+    private void modify(Runnable change) {
+        Snapshot before = snapshot();
+        try {
+            change.run();
+        } catch (RuntimeException | Error e) {
+            pattern = before.pattern();
+            matrix = before.matrix();
+            throw e;
+        }
+        remember(before);
+        dirty = true;
+        changed();
+    }
+
+    /** Range l'état d'avant dans « annuler » ; une nouvelle action efface « rétablir ». */
+    private void remember(Snapshot before) {
+        undoStack.push(before);
+        while (undoStack.size() > HISTORY_LIMIT) {
+            undoStack.removeLast();
+        }
+        redoStack.clear();
+    }
+
+    // ------------------------------------------------------------------ changer les dimensions
+
+    /** Nombre de LED allumées qui disparaîtraient (SCR-09 : « 14 LED allumées seront perdues »). */
+    public int ledsLostByResize(int newRows, int newColumns) {
+        int kept = countLit(requirePattern(), 0, 0, Math.min(rows(), newRows), Math.min(columns(), newColumns));
+        return litCount() - kept;
+    }
+
+    /** Redimensionne en gardant le coin haut gauche (annulable). Lève OperationException si hors bornes. */
+    public void resize(int newRows, int newColumns) {
+        MatrixConfiguration config = app.configureMatrix().execute(newRows, newColumns);
+        requirePattern();
+        modify(() -> {
+            pattern = PatternCopies.placed(pattern, config, 0, 0, pattern.name(), pattern.origin(), pattern.sourceText());
+            matrix = config;
+        });
+    }
+
+    // ------------------------------------------------------------------ étape 3 : vérifier
+
+    /** Les octets LOGIQUES du motif (SDD), calculés par le moteur via GenerateBinaryUseCase (jamais par l'interface). */
+    public BinaryRepresentation binary() {
+        return app.generateBinary().execute(requirePattern());
+    }
+
+    /** Le montage pour lequel on exporte : dimensions, mémoires, libellés. */
+    public HardwareProfile hardware() {
+        return app.exportBinary().profile();
+    }
+
+    /**
+     * Les octets des mémoires du montage, tels qu'ils seront exportés.
+     *
+     * @throws com.ledmatrix.application.validation.OperationException si le motif ne tient pas sur
+     *         le montage (CIRCUIT_TOO_TALL, CIRCUIT_TOO_LONG)
+     */
+    public HardwareAdaptedOutput adapted() {
+        return app.exportBinary().prepare(binary());
+    }
+
+    // ------------------------------------------------------------------ fichiers
+
+    public boolean isDirty() {
+        return dirty;
+    }
+
+    public Optional<Path> projectFile() {
+        return Optional.ofNullable(projectFile);
+    }
+
+    /** Titre de la fenêtre : nom du fichier .ledproj, ou « Sans titre ». */
+    public String documentName() {
+        return projectFile == null ? UNTITLED : projectFile.getFileName().toString();
+    }
+
+    /** Nom de base proposé pour enregistrer ou exporter (sans extension). */
+    public String suggestedBaseName() {
+        String name = documentName();
+        return name.endsWith(PROJECT_EXTENSION) ? name.substring(0, name.length() - PROJECT_EXTENSION.length()) : "motif-sans-nom";
+    }
+
+    /**
+     * Enregistre le projet (SaveProjectUseCase). D-11 : un seul nom, celui du fichier, sert de nom
+     * de projet et de motif. Réenregistrer garde l'identifiant et la date de création.
+     */
+    public void save(Path destination) {
+        Objects.requireNonNull(destination);
+        String name = baseName(destination);
+        Instant now = Instant.now();
+        Pattern named = PatternCopies.renamed(requirePattern(), name);
+        UUID id = projectId != null ? projectId : UUID.randomUUID();
+        Instant created = createdAt != null ? createdAt : now;
+        app.saveProject().execute(new Project(id, name, Project.CURRENT_SCHEMA_VERSION, created, now, named), destination);
+        pattern = named;
+        projectFile = destination;
+        projectId = id;
+        createdAt = created;
+        dirty = false;
+        recordRecent(destination);
+        changed();
+    }
+
+    /** Ouvre un .ledproj (OpenProjectUseCase). En cas d'erreur, le document courant est intact. */
+    public void open(Path source) {
+        Project project = app.openProject().execute(Objects.requireNonNull(source));
+        replaceDocument(project.pattern(), source, project.id(), project.createdAt());
+        recordRecent(source);
+    }
+
+    /** Projets récents, du plus récent au plus ancien (SCR-01, D-19). */
+    public List<RecentProject> recentProjects() {
+        return app.recentProjects().list();
+    }
+
+    /** Retire un projet introuvable de la liste (MSG-09). */
+    public void forgetRecent(Path file) {
+        app.recentProjects().forget(file);
+    }
+
+    /** Avertissements avant export (MSG-12 : motif tout éteint). */
+    public List<OperationError> exportWarnings() {
+        return app.exportBinary().warnings(binary());
+    }
+
+    /** Les fichiers qu'écrirait un export (pour demander la confirmation de remplacement). */
+    public List<Path> exportTargets(Path folder, String baseName) {
+        return app.exportBinary().targets(folder, baseName);
+    }
+
+    /** Exporte un fichier par mémoire du montage (ExportBinaryUseCase : contrôles, adaptation, écriture sûre). */
+    public ExportedFiles export(Path folder, String baseName) {
+        return app.exportBinary().execute(binary(), Objects.requireNonNull(folder), Objects.requireNonNull(baseName));
+    }
+
+    // ------------------------------------------------------------------ outils internes
+
+    /** Ferme le document (retour à l'accueil) : plus de motif, d'historique ni de modification en attente. */
+    public void closeDocument() {
+        pattern = null;
+        matrix = null;
+        projectFile = null;
+        projectId = null;
+        createdAt = null;
+        dirty = false;
+        strokeState = null;
+        undoStack.clear();
+        redoStack.clear();
+        changed();
+    }
+
+    /** Remplace tout le document (nouveau ou ouvert) : la matrice prend la taille du motif. */
+    void replaceDocument(Pattern newPattern, Path file, UUID id, Instant created) {
+        pattern = Objects.requireNonNull(newPattern);
+        matrix = newPattern.matrixConfiguration();
+        projectFile = file;
+        projectId = id;
+        createdAt = created;
+        dirty = false;
+        undoStack.clear();
+        redoStack.clear();
+        changed();
+    }
+
+    /**
+     * La liste des projets récents est un confort (D-19) : si elle tombe en panne, le projet est
+     * quand même enregistré ou ouvert ; la panne est seulement notée au journal de diagnostic.
+     */
+    private void recordRecent(Path file) {
+        try {
+            app.recentProjects().record(file, rows(), columns());
+        } catch (RuntimeException e) {
+            LOG.log(System.Logger.Level.WARNING, "Projets récents non mis à jour", e);
+        }
+    }
+
+    private Pattern requirePattern() {
+        if (pattern == null) {
+            throw new IllegalStateException("aucun motif : créez d'abord une matrice");
+        }
+        return pattern;
+    }
+
+    /** LED allumées dans le rectangle [top, bottom) × [left, right) du motif. */
+    private static int countLit(Pattern p, int top, int left, int bottom, int right) {
+        int n = 0;
+        for (int r = top; r < bottom; r++) {
+            for (int c = left; c < right; c++) {
+                if (p.cellAt(r, c).isOn()) {
+                    n++;
+                }
+            }
+        }
+        return n;
+    }
+
+    private static String baseName(Path file) {
+        String name = file.getFileName().toString();
+        return name.toLowerCase().endsWith(PROJECT_EXTENSION) ? name.substring(0, name.length() - PROJECT_EXTENSION.length()) : name;
+    }
+}

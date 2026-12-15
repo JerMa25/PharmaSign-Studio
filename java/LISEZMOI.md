@@ -1,0 +1,42 @@
+# Générateur de motifs LED : code Java
+
+> **Version de travail, non finale** (15 décembre 2026). Les choix marqués « PROPOSITION » dans le code restent à valider par l'équipe.
+
+Application de bureau (Java 25, JavaFX 25, Maven, JUnit 6), organisée en 4 couches selon le SDD Draft 0.1.
+Le paquet de base `com.ledmatrix` est une proposition (R-04).
+
+## Lancer
+
+JDK 25 ; Maven et JavaFX sont téléchargés automatiquement par le wrapper :
+
+```
+./mvnw javafx:run    (Windows : .\mvnw.cmd javafx:run)   lancer l'application
+./mvnw test          (Windows : .\mvnw.cmd test)         lancer les 426 tests
+```
+
+## Organisation (SDD § 7.2)
+
+| Paquet | Contenu |
+| --- | --- |
+| `com.ledmatrix.domain` | Modèle (F-1), convention d'encodage, moteur binaire `LogicalBinaryEncoderImpl`, adaptation au montage (`HardwareAdapter` : `SingleEpromPanelAdapter`, actif, 1 EPROM U7 ; `TwoEpromPanelAdapter`, 2 EPROM U4 et U5), services de matrice et de motif, convertisseur de texte |
+| `com.ledmatrix.application` | Les 9 cas d'utilisation (F-2), les ports, la validation et les messages (C12), les projets récents |
+| `com.ledmatrix.infrastructure` | `.ledproj` (Jackson 3), `.bin` (écriture sûre), police 5 × 7, bibliothèque de 30 motifs, préférences |
+| `com.ledmatrix.presentation` | Interface JavaFX, d'après les maquettes du membre 3 : accueil, espace de travail, texte, bibliothèque, export, aide |
+| `com.ledmatrix.Launcher` | Classe de démarrage : assemble les couches et injecte les dépendances |
+
+Tests : `src/test/unit`, `src/test/integration`, `src/test/acceptance` (dont CA-03 : 14 vecteurs de référence, avec `C8 60 B8` et `AA C0` du SDD).
+
+## Export
+
+Le montage visé est choisi dans `Launcher`, par l'adaptateur donné à `ExportBinaryUseCase`.
+
+**Montage actif : une EPROM 27C64 (`SingleEpromPanelAdapter`).** L'export écrit un fichier, `nom_U7.bin` (8 192 octets).
+Chaque écran du panneau 16 × 16 occupe 32 octets : 4 modules de 8 × 8 (haut gauche, haut droite, bas gauche, bas droite),
+un octet par ligne de module ; le bit 0 est la LED de gauche ; 1 = allumée.
+Un motif de 16 colonnes au plus est une image fixe (en haut à gauche) ; un motif plus large défile en un passage étalé
+sur les 128 écrans lus (112 colonnes au plus). Un motif de plus de 16 lignes est refusé.
+
+**Autre montage disponible : deux EPROM (`TwoEpromPanelAdapter`).** Il produit `nom_U4.bin` (colonnes 1-8) et
+`nom_U5.bin` (colonnes 9-16), avec un octet par colonne et le bit 0 pour la LED du haut (240 colonnes au plus).
+
+Les tests de `MontageReferenceTest` sont ignorés si les fichiers de référence du montage ne sont pas sur le poste.

@@ -1,0 +1,549 @@
+{
+ "format": "led-pattern-library",
+ "schemaVersion": 1,
+ "description": "Bibliothèque intégrée (UXD D-16, proposition) : 30 motifs 8 x 8 en 6 catégories.",
+ "categories": [
+  {
+   "id": "formes",
+   "name": "Formes",
+   "description": "Formes géométriques simples"
+  },
+  {
+   "id": "fleches",
+   "name": "Flèches",
+   "description": "Directions et sens"
+  },
+  {
+   "id": "symboles",
+   "name": "Symboles",
+   "description": "Symboles courants"
+  },
+  {
+   "id": "chiffres",
+   "name": "Chiffres",
+   "description": "Chiffres de 0 à 9 (police 5 × 7)"
+  },
+  {
+   "id": "visages",
+   "name": "Visages",
+   "description": "Expressions"
+  },
+  {
+   "id": "signalisation",
+   "name": "Signalisation",
+   "description": "Attention et arrêt"
+  }
+ ],
+ "patterns": [
+  {
+   "id": "formes/carre",
+   "name": "Carré",
+   "categoryId": "formes",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "11111111",
+    "10000001",
+    "10000001",
+    "10000001",
+    "10000001",
+    "10000001",
+    "10000001",
+    "11111111"
+   ]
+  },
+  {
+   "id": "formes/cercle",
+   "name": "Cercle",
+   "categoryId": "formes",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00111100",
+    "01000010",
+    "10000001",
+    "10000001",
+    "10000001",
+    "10000001",
+    "01000010",
+    "00111100"
+   ]
+  },
+  {
+   "id": "formes/losange",
+   "name": "Losange",
+   "categoryId": "formes",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00011000",
+    "00100100",
+    "01000010",
+    "10000001",
+    "10000001",
+    "01000010",
+    "00100100",
+    "00011000"
+   ]
+  },
+  {
+   "id": "formes/triangle",
+   "name": "Triangle",
+   "categoryId": "formes",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00011000",
+    "00011000",
+    "00100100",
+    "00100100",
+    "01000010",
+    "01000010",
+    "10000001",
+    "11111111"
+   ]
+  },
+  {
+   "id": "formes/croix",
+   "name": "Croix",
+   "categoryId": "formes",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00011000",
+    "00011000",
+    "00011000",
+    "11111111",
+    "11111111",
+    "00011000",
+    "00011000",
+    "00011000"
+   ]
+  },
+  {
+   "id": "fleches/haut",
+   "name": "Flèche haut",
+   "categoryId": "fleches",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00011000",
+    "00111100",
+    "01111110",
+    "11011011",
+    "00011000",
+    "00011000",
+    "00011000",
+    "00011000"
+   ]
+  },
+  {
+   "id": "fleches/bas",
+   "name": "Flèche bas",
+   "categoryId": "fleches",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00011000",
+    "00011000",
+    "00011000",
+    "00011000",
+    "11011011",
+    "01111110",
+    "00111100",
+    "00011000"
+   ]
+  },
+  {
+   "id": "fleches/gauche",
+   "name": "Flèche gauche",
+   "categoryId": "fleches",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00010000",
+    "00110000",
+    "01100000",
+    "11111111",
+    "11111111",
+    "01100000",
+    "00110000",
+    "00010000"
+   ]
+  },
+  {
+   "id": "fleches/droite",
+   "name": "Flèche droite",
+   "categoryId": "fleches",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00001000",
+    "00001100",
+    "00000110",
+    "11111111",
+    "11111111",
+    "00000110",
+    "00001100",
+    "00001000"
+   ]
+  },
+  {
+   "id": "fleches/double",
+   "name": "Double flèche",
+   "categoryId": "fleches",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00000000",
+    "00100100",
+    "01000010",
+    "11111111",
+    "11111111",
+    "01000010",
+    "00100100",
+    "00000000"
+   ]
+  },
+  {
+   "id": "symboles/coeur",
+   "name": "Cœur",
+   "categoryId": "symboles",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00000000",
+    "01100110",
+    "11111111",
+    "11111111",
+    "11111111",
+    "01111110",
+    "00111100",
+    "00011000"
+   ]
+  },
+  {
+   "id": "symboles/etoile",
+   "name": "Étoile",
+   "categoryId": "symboles",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00011000",
+    "00011000",
+    "11111111",
+    "01111110",
+    "00111100",
+    "01111110",
+    "01100110",
+    "11000011"
+   ]
+  },
+  {
+   "id": "symboles/coche",
+   "name": "Coche",
+   "categoryId": "symboles",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00000000",
+    "00000001",
+    "00000011",
+    "00000110",
+    "10001100",
+    "11011000",
+    "01110000",
+    "00100000"
+   ]
+  },
+  {
+   "id": "symboles/erreur",
+   "name": "Croix d'erreur",
+   "categoryId": "symboles",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "10000001",
+    "01000010",
+    "00100100",
+    "00011000",
+    "00011000",
+    "00100100",
+    "01000010",
+    "10000001"
+   ]
+  },
+  {
+   "id": "symboles/pharmacie",
+   "name": "Croix de pharmacie",
+   "categoryId": "symboles",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00111100",
+    "00111100",
+    "11111111",
+    "11111111",
+    "11111111",
+    "11111111",
+    "00111100",
+    "00111100"
+   ]
+  },
+  {
+   "id": "chiffres/0",
+   "name": "Chiffre 0",
+   "categoryId": "chiffres",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00111000",
+    "01000100",
+    "01001100",
+    "01010100",
+    "01100100",
+    "01000100",
+    "00111000",
+    "00000000"
+   ]
+  },
+  {
+   "id": "chiffres/1",
+   "name": "Chiffre 1",
+   "categoryId": "chiffres",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00010000",
+    "00110000",
+    "00010000",
+    "00010000",
+    "00010000",
+    "00010000",
+    "00111000",
+    "00000000"
+   ]
+  },
+  {
+   "id": "chiffres/2",
+   "name": "Chiffre 2",
+   "categoryId": "chiffres",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00111000",
+    "01000100",
+    "00000100",
+    "00001000",
+    "00010000",
+    "00100000",
+    "01111100",
+    "00000000"
+   ]
+  },
+  {
+   "id": "chiffres/3",
+   "name": "Chiffre 3",
+   "categoryId": "chiffres",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "01111100",
+    "00001000",
+    "00010000",
+    "00001000",
+    "00000100",
+    "01000100",
+    "00111000",
+    "00000000"
+   ]
+  },
+  {
+   "id": "chiffres/4",
+   "name": "Chiffre 4",
+   "categoryId": "chiffres",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00001000",
+    "00011000",
+    "00101000",
+    "01001000",
+    "01111100",
+    "00001000",
+    "00001000",
+    "00000000"
+   ]
+  },
+  {
+   "id": "chiffres/5",
+   "name": "Chiffre 5",
+   "categoryId": "chiffres",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "01111100",
+    "01000000",
+    "01111000",
+    "00000100",
+    "00000100",
+    "01000100",
+    "00111000",
+    "00000000"
+   ]
+  },
+  {
+   "id": "chiffres/6",
+   "name": "Chiffre 6",
+   "categoryId": "chiffres",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00011000",
+    "00100000",
+    "01000000",
+    "01111000",
+    "01000100",
+    "01000100",
+    "00111000",
+    "00000000"
+   ]
+  },
+  {
+   "id": "chiffres/7",
+   "name": "Chiffre 7",
+   "categoryId": "chiffres",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "01111100",
+    "00000100",
+    "00001000",
+    "00010000",
+    "00100000",
+    "00100000",
+    "00100000",
+    "00000000"
+   ]
+  },
+  {
+   "id": "chiffres/8",
+   "name": "Chiffre 8",
+   "categoryId": "chiffres",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00111000",
+    "01000100",
+    "01000100",
+    "00111000",
+    "01000100",
+    "01000100",
+    "00111000",
+    "00000000"
+   ]
+  },
+  {
+   "id": "chiffres/9",
+   "name": "Chiffre 9",
+   "categoryId": "chiffres",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00111000",
+    "01000100",
+    "01000100",
+    "00111100",
+    "00000100",
+    "00001000",
+    "00110000",
+    "00000000"
+   ]
+  },
+  {
+   "id": "visages/sourire",
+   "name": "Sourire",
+   "categoryId": "visages",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00111100",
+    "01000010",
+    "10100101",
+    "10000001",
+    "10100101",
+    "10011001",
+    "01000010",
+    "00111100"
+   ]
+  },
+  {
+   "id": "visages/neutre",
+   "name": "Neutre",
+   "categoryId": "visages",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00111100",
+    "01000010",
+    "10100101",
+    "10000001",
+    "10000001",
+    "10111101",
+    "01000010",
+    "00111100"
+   ]
+  },
+  {
+   "id": "visages/triste",
+   "name": "Triste",
+   "categoryId": "visages",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00111100",
+    "01000010",
+    "10100101",
+    "10000001",
+    "10011001",
+    "10100101",
+    "01000010",
+    "00111100"
+   ]
+  },
+  {
+   "id": "signalisation/attention",
+   "name": "Attention",
+   "categoryId": "signalisation",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00011000",
+    "00111100",
+    "00100100",
+    "01011010",
+    "01011010",
+    "10000001",
+    "10011001",
+    "11111111"
+   ]
+  },
+  {
+   "id": "signalisation/stop",
+   "name": "Stop",
+   "categoryId": "signalisation",
+   "rows": 8,
+   "columns": 8,
+   "cells": [
+    "00111100",
+    "01111110",
+    "11111111",
+    "10000001",
+    "10000001",
+    "11111111",
+    "01111110",
+    "00111100"
+   ]
+  }
+ ]
+}

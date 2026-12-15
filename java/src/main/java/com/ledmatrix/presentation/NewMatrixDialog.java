@@ -1,0 +1,97 @@
+package com.ledmatrix.presentation;
+
+import com.ledmatrix.application.validation.Dimensions;
+import com.ledmatrix.application.validation.ValidationResult;
+import java.util.stream.Collectors;
+import javafx.geometry.Insets;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.VBox;
+
+/**
+ * SCR-02 « Nouvelle matrice » (maquettes 2 et 13) : formats courants, taille personnalisée,
+ * contrôle en direct par C12 (MSG-01, MSG-02) ; « Créer » désactivé tant que la saisie est invalide.
+ * Le prototype de Tasse avait une liste déroulante et un TextInputDialog « 8x8 » : remplacés par la maquette.
+ */
+final class NewMatrixDialog extends Dialog<Dimensions> {
+
+    private static final int[][] FORMATS = {{8, 8}, {8, 16}, {8, 32}, {16, 16}, {16, 32}, {32, 32}, {32, 64}};
+
+    NewMatrixDialog(WorkspaceModel model, String title, int rows, int columns) {
+        setTitle(title);
+        setHeaderText(title + "\nChoisissez les dimensions de votre panneau LED.");
+        ButtonType create = new ButtonType("Créer", ButtonBar.ButtonData.OK_DONE);
+        getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, create);
+
+        TextField rowsField = new TextField(Integer.toString(rows));
+        TextField colsField = new TextField(Integer.toString(columns));
+        var limits = model.limits();
+        Label rowsHelp = new Label("De " + limits.minRows() + " à " + limits.maxRows() + " lignes");
+        Label colsHelp = new Label("De " + limits.minColumns() + " à " + limits.maxColumns() + " colonnes");
+        rowsHelp.getStyleClass().add("secondaire");
+        colsHelp.getStyleClass().add("secondaire");
+        CheckBox custom = new CheckBox("Taille personnalisée");
+        Label summary = new Label();
+        Label errors = new Label();
+        errors.getStyleClass().add("message-erreur");
+        Dialogs.wrap(errors, summary);
+        setResizable(true);
+
+        ToggleGroup group = new ToggleGroup();
+        FlowPane formats = new FlowPane(8, 8);
+        for (int[] f : FORMATS) {
+            ToggleButton b = new ToggleButton(f[0] + " × " + f[1] + "\n" + (f[0] * f[1]) + " LED");
+            b.getStyleClass().add("format");
+            b.setToggleGroup(group);
+            b.setSelected(f[0] == rows && f[1] == columns);
+            b.setOnAction(e -> {
+                custom.setSelected(false);
+                rowsField.setText(Integer.toString(f[0]));
+                colsField.setText(Integer.toString(f[1]));
+            });
+            formats.getChildren().add(b);
+        }
+        custom.selectedProperty().addListener((o, a, on) -> {
+            if (on) {
+                group.selectToggle(null);
+            }
+        });
+        rowsField.setOnKeyTyped(e -> custom.setSelected(true));
+        colsField.setOnKeyTyped(e -> custom.setSelected(true));
+
+        Runnable check = () -> {
+            ValidationResult<Dimensions> r = model.validateDimensions(rowsField.getText(), colsField.getText());
+            getDialogPane().lookupButton(create).setDisable(!r.isValid());
+            errors.setText(r.errors().stream().map(Dialogs.MESSAGES::message).collect(Collectors.joining("\n")));
+            summary.setText(r.validValue()
+                    .map(d -> "Taille sélectionnée : " + d.rows() + " lignes × " + d.columns() + " colonnes ("
+                            + d.rows() * d.columns() + " LED) · " + d.rows() * ((d.columns() + 7) / 8) + " octets")
+                    .orElse(""));
+            Dialogs.fit(this);   // 1 ou 2 messages d'erreur : la fenêtre grandit au lieu de les couper
+        };
+        rowsField.textProperty().addListener((o, a, b) -> check.run());
+        colsField.textProperty().addListener((o, a, b) -> check.run());
+
+        GridPane fields = new GridPane(16, 4);
+        fields.addRow(0, new Label("Lignes (hauteur)"), new Label("Colonnes (largeur)"));
+        fields.addRow(1, rowsField, colsField);
+        fields.addRow(2, rowsHelp, colsHelp);
+        VBox content = new VBox(12, new Label("Formats courants"), formats, custom, fields, errors, summary);
+        content.setPadding(new Insets(8));
+        content.setPrefWidth(640);
+        getDialogPane().setContent(content);
+        check.run();
+
+        setResultConverter(button -> button == create
+                ? model.validateDimensions(rowsField.getText(), colsField.getText()).validValue().orElse(null)
+                : null);
+    }
+}
