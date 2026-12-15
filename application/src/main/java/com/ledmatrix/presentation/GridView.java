@@ -47,7 +47,7 @@ final class GridView extends Region {
         hbar.valueProperty().addListener(o -> redraw());
         vbar.valueProperty().addListener(o -> redraw());
         setFocusTraversable(true);
-        setAccessibleText("Grille de la matrice");
+        setAccessibleText(Texts.get("main.grid.accessible"));
         canvas.setOnMousePressed(e -> {
             requestFocus();
             cellAt(e.getX(), e.getY(), true);

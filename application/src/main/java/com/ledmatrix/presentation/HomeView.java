@@ -41,27 +41,26 @@ final class HomeView extends BorderPane {
         this.onOpen = onOpen;
         this.onOpenRecent = onOpenRecent;
 
-        Label title = new Label("Générateur de motifs LED");
+        Label title = new Label(Texts.get("app.name"));
         title.getStyleClass().add("titre-accueil");
-        Label subtitle = new Label("Créez et exportez vos motifs en fichier .bin sans notion d'électronique.");
+        Label subtitle = new Label(Texts.get("home.subtitle"));
         subtitle.setWrapText(true);
         subtitle.getStyleClass().add("secondaire");
-        Button newButton = new Button("Nouveau motif");
+        Button newButton = new Button(Texts.get("home.newPattern"));
         newButton.getStyleClass().add("primaire");
         newButton.setMaxWidth(Double.MAX_VALUE);
         newButton.setOnAction(e -> onNew.run());
-        Button openButton = new Button("Ouvrir un projet");
+        Button openButton = new Button(Texts.get("home.openProject"));
         openButton.setMaxWidth(Double.MAX_VALUE);
         openButton.setOnAction(e -> onOpen.run());
-        Label steps = new Label("Parcours en 4 étapes\n1. Choisir la taille de la matrice\n2. Dessiner, charger un modèle ou convertir un texte\n"
-                + "3. Vérifier l'aperçu LED et le tableau binaire\n4. Exporter le fichier .bin prêt à l'emploi");
+        Label steps = new Label(Texts.get("home.steps"));
         steps.getStyleClass().add("secondaire");
         steps.setWrapText(true);
         VBox left = new VBox(12, title, subtitle, newButton, openButton, steps);
         left.getStyleClass().addAll("carte", "panneau");
         left.setPrefWidth(360);
 
-        Label recentTitle = new Label("Projets récents");
+        Label recentTitle = new Label(Texts.get("home.recent"));
         recentTitle.getStyleClass().add("titre-panneau");
         recentCount.getStyleClass().add("secondaire");
         Region spacer = new Region();
@@ -78,7 +77,7 @@ final class HomeView extends BorderPane {
         cards.setAlignment(Pos.CENTER);
         cards.setFillHeight(false);   // maquette 1 : deux cartes compactes au centre
         setCenter(cards);
-        Label status = new Label("Aucun projet ouvert");
+        Label status = new Label(Texts.get("home.noProject"));
         HBox bar = new HBox(status);
         bar.getStyleClass().add("barre-etat");
         setBottom(bar);
@@ -86,13 +85,13 @@ final class HomeView extends BorderPane {
 
     void refresh() {
         var recent = model.recentProjects();
-        recentCount.setText(recent.size() + (recent.size() > 1 ? " projets enregistrés" : " projet enregistré"));
+        recentCount.setText(Texts.count("home.recentCount", recent.size()));
         recentList.getChildren().clear();
         if (recent.isEmpty()) {
-            Label empty = new Label("Aucun projet récent\nVos prochains motifs apparaîtront ici dès leur premier enregistrement.");
+            Label empty = new Label(Texts.get("home.empty"));
             empty.setWrapText(true);
             empty.getStyleClass().add("secondaire");
-            Button create = new Button("Nouveau motif");
+            Button create = new Button(Texts.get("home.newPattern"));
             create.getStyleClass().add("primaire");
             create.setOnAction(e -> onNew.run());
             VBox box = new VBox(12, empty, create);
@@ -123,7 +122,7 @@ final class HomeView extends BorderPane {
         b.setGraphic(content);
         b.setMaxWidth(Double.MAX_VALUE);
         b.getStyleClass().add("ligne-recente");
-        b.setAccessibleText("Ouvrir " + name.getText());
+        b.setAccessibleText(Texts.get("home.openRecent", "name", name.getText()));
         b.setOnAction(e -> onOpenRecent.accept(p.path()));
         return b;
     }
@@ -133,10 +132,10 @@ final class HomeView extends BorderPane {
         var local = p.openedAt().atZone(ZoneId.systemDefault());
         LocalDate today = LocalDate.now();
         if (local.toLocalDate().equals(today)) {
-            return "Aujourd'hui, " + TIME.format(local);
+            return Texts.get("home.today", "time", TIME.format(local));
         }
         if (local.toLocalDate().equals(today.minusDays(1))) {
-            return "Hier, " + TIME.format(local);
+            return Texts.get("home.yesterday", "time", TIME.format(local));
         }
         return DAY.format(local);
     }

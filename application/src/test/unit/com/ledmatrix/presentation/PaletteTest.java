@@ -38,7 +38,7 @@ class PaletteTest {
     @ValueSource(booleans = {false, true})
     @DisplayName("Grille de dessin : seuils 1.4.3 (texte 4,5:1) et 1.4.11 (graphique 3:1) dans les deux thèmes")
     void grille(boolean dark) {
-        Palette p = Palette.of(dark, LedTint.VERT);
+        Palette p = Palette.of(dark, LedTint.GREEN);
         atLeast(3, p.cellOn(), p.cellOff(), "case allumée / case éteinte");
         atLeast(3, p.cellBorder(), p.cellOff(), "contour / case éteinte");
         atLeast(4.5, p.cellOnText(), p.cellOn(), "« 1 » / case allumée");
@@ -64,17 +64,26 @@ class PaletteTest {
     @Test
     @DisplayName("Vert par défaut, valeurs de Proteus (MATRIX-8X8-GREEN) reprises telles quelles")
     void vertParDefaut() {
-        assertEquals(Color.web("#18F400"), LedTint.VERT.on());
-        assertEquals(Color.web("#0E5B00"), LedTint.VERT.off());
-        assertEquals("MATRIX-8X8-GREEN", LedTint.VERT.proteusDevice());
+        assertEquals(Color.web("#18F400"), LedTint.GREEN.on());
+        assertEquals(Color.web("#0E5B00"), LedTint.GREEN.off());
+        assertEquals("MATRIX-8X8-GREEN", LedTint.GREEN.proteusDevice());
     }
 
     @Test
     @DisplayName("Préférence relue : nom connu accepté (casse indifférente), valeur inconnue ignorée")
     void relectureDeLaTeinte() {
-        assertEquals(Optional.of(LedTint.BLEU), LedTint.parse(" bleu "));
+        assertEquals(Optional.of(LedTint.BLUE), LedTint.parse(" blue "));
         assertEquals(Optional.empty(), LedTint.parse("violet"));
         assertEquals(Optional.empty(), LedTint.parse(null));
+    }
+
+    @Test
+    @DisplayName("Préférence enregistrée par une version précédente (VERT, ROUGE, BLEU) : toujours relue")
+    void anciensNomsDeTeinte() {
+        assertEquals(Optional.of(LedTint.GREEN), LedTint.parse("VERT"));
+        assertEquals(Optional.of(LedTint.RED), LedTint.parse("ROUGE"));
+        assertEquals(Optional.of(LedTint.ORANGE), LedTint.parse("ORANGE"));
+        assertEquals(Optional.of(LedTint.BLUE), LedTint.parse("bleu"));
     }
 
     @Test
@@ -88,7 +97,7 @@ class PaletteTest {
         assertTrue(media > 0, "bloc sombre absent de theme.css");
         String light = css.substring(0, media), dark = css.substring(media);
         for (boolean isDark : new boolean[] {false, true}) {
-            Palette p = Palette.of(isDark, LedTint.VERT);
+            Palette p = Palette.of(isDark, LedTint.GREEN);
             String block = isDark ? dark : light;
             assertEquals(p.cellOn(), token(block, "primaire"), "primaire");
             assertEquals(p.cellOnText(), token(block, "texte-sur-primaire"), "texte-sur-primaire");
@@ -97,7 +106,7 @@ class PaletteTest {
             assertEquals(p.cellBorder(), token(block, "bordure"), "bordure");
             assertEquals(p.headerText(), token(block, "texte-secondaire"), "texte-secondaire");
         }
-        assertEquals(Palette.of(false, LedTint.VERT).previewBackground(), token(light, "apercu-fond"), "apercu-fond");
+        assertEquals(Palette.of(false, LedTint.GREEN).previewBackground(), token(light, "apercu-fond"), "apercu-fond");
     }
 
     private static Color token(String css, String name) {

@@ -4,6 +4,7 @@ import com.ledmatrix.application.validation.OperationException;
 import com.ledmatrix.domain.HardwareAdaptedOutput;
 import com.ledmatrix.domain.HardwareProfile;
 import java.util.function.Consumer;
+import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
 import javafx.collections.FXCollections;
 import javafx.geometry.Pos;
@@ -18,6 +19,7 @@ import javafx.scene.control.SpinnerValueFactory.IntegerSpinnerValueFactory;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 /**
@@ -34,7 +36,7 @@ final class AnimationPanel extends VBox {
     private final Button remove;
     private final Button before;
     private final Button after;
-    private final CheckBox automatic = new CheckBox("Vitesse automatique");
+    private final CheckBox automatic = new CheckBox(Texts.get("animation.automatic"));
     private final Spinner<Integer> hold = new Spinner<>(1, 256, 1);
     private final Label speed = new Label();
     private final Label limits = new Label();
@@ -50,13 +52,14 @@ final class AnimationPanel extends VBox {
         this.guarded = guarded;
         getStyleClass().add("panneau");
 
-        Label title = new Label("Images de l'animation");
+        Label title = new Label(Texts.get("animation.frames"));
         title.getStyleClass().add("titre-panneau");
         count.getStyleClass().add("secondaire");
-        Label help = hint("La grille modifie l'image choisie ici. Ajouter copie l'image choisie, à modifier ensuite.");
+        Label help = hint(Texts.get("animation.help"));
 
         list.setPrefHeight(220);
-        list.setAccessibleText("Images de l'animation");
+        list.setMinHeight(120);
+        list.setAccessibleText(Texts.get("animation.frames"));
         list.setCellFactory(v -> new FrameCell());
         list.getSelectionModel().selectedIndexProperty().addListener((o, a, i) -> {
             if (!updating && i.intValue() >= 0) {
@@ -64,19 +67,19 @@ final class AnimationPanel extends VBox {
             }
         });
 
-        Button add = action("Ajouter une image", model::addFrame);
-        remove = action("Supprimer", model::removeFrame);
-        before = action("Avant", () -> model.moveFrame(-1));
-        after = action("Après", () -> model.moveFrame(+1));
-        before.setAccessibleText("Déplacer l'image vers le début");
-        after.setAccessibleText("Déplacer l'image vers la fin");
+        Button add = action(Texts.get("animation.add"), model::addFrame);
+        remove = action(Texts.get("animation.remove"), model::removeFrame);
+        before = action(Texts.get("animation.before"), () -> model.moveFrame(-1));
+        after = action(Texts.get("animation.after"), () -> model.moveFrame(+1));
+        before.setAccessibleText(Texts.get("animation.before.accessible"));
+        after.setAccessibleText(Texts.get("animation.after.accessible"));
         HBox move = new HBox(8, before, after);
         HBox.setHgrow(before, Priority.ALWAYS);
         HBox.setHgrow(after, Priority.ALWAYS);
         before.setMaxWidth(Double.MAX_VALUE);
         after.setMaxWidth(Double.MAX_VALUE);
 
-        Label speedTitle = new Label("Vitesse");
+        Label speedTitle = new Label(Texts.get("animation.speed"));
         speedTitle.getStyleClass().add("titre-panneau");
         automatic.setOnAction(e -> {
             if (!updating) {
@@ -85,13 +88,13 @@ final class AnimationPanel extends VBox {
         });
         hold.setEditable(true);
         hold.setPrefWidth(100);
-        hold.setAccessibleText("Images du circuit par étape");
+        hold.setAccessibleText(Texts.get("animation.hold.accessible"));
         hold.valueProperty().addListener((o, a, v) -> {
             if (!updating && v != null && !automatic.isSelected()) {
                 guarded.accept(() -> model.setImagesPerStep(v));
             }
         });
-        Label holdLabel = new Label("Durée de chaque étape, en images du circuit");
+        Label holdLabel = new Label(Texts.get("animation.hold"));
         holdLabel.setWrapText(true);
         holdLabel.setLabelFor(hold);
         VBox holdBar = new VBox(4, holdLabel, hold);
@@ -99,13 +102,20 @@ final class AnimationPanel extends VBox {
         limits.setWrapText(true);
         limits.getStyleClass().add("secondaire");
 
-        ToggleButton play = new ToggleButton("Lire l'aperçu");
+        ToggleButton play = new ToggleButton(Texts.get("animation.play"));
         play.selectedProperty().bindBidirectional(playing);
+        play.textProperty().bind(Bindings.when(playing)
+                .then(Texts.get("animation.stop")).otherwise(Texts.get("animation.play")));
         play.setMaxWidth(Double.MAX_VALUE);
-        play.setAccessibleText("Lire ou arrêter l'aperçu animé");
+        play.setAccessibleText(Texts.get("animation.play.accessible"));
 
         getChildren().addAll(title, count, help, list, add, remove, move, new Separator(), speedTitle, automatic,
                 holdBar, speed, limits, play);
+        // Le panneau suit la hauteur visible : seule la liste rétrécit, les textes gardent toutes leurs lignes
+        // et le panneau défile au besoin.
+        for (Label l : new Label[] {count, help, holdLabel, speed, limits}) {
+            l.setMinHeight(Region.USE_PREF_SIZE);
+        }
         for (var node : new javafx.scene.control.Control[] {add, remove}) {
             node.setMaxWidth(Double.MAX_VALUE);
         }
@@ -138,7 +148,7 @@ final class AnimationPanel extends VBox {
                 list.refresh();   // vignettes visibles redessinées (la liste ne dessine que celles-là)
             }
             list.getSelectionModel().select(model.frameIndex());
-            count.setText(frames + (frames > 1 ? " images" : " image") + " · image " + (model.frameIndex() + 1) + " affichée");
+            count.setText(Texts.count("animation.count", frames, "shown", model.frameIndex() + 1));
             remove.setDisable(frames < 2);
             before.setDisable(model.frameIndex() == 0);
             after.setDisable(model.frameIndex() == frames - 1);
@@ -152,10 +162,10 @@ final class AnimationPanel extends VBox {
             if (model.imagesPerStep() > 0) {
                 hold.getValueFactory().setValue(model.imagesPerStep());
             }
-            limits.setText("Ce montage lit " + profile.imagesRead() + " images. "
-                    + profile.imageDuration().map(d -> "Une image dure environ " + HardwareTexts.seconds(d) + ".")
-                            .orElse("La durée d'une image dépend de son horloge, inconnue ici.")
-                    + (steps > 1 ? " Au plus " + maxHold + " images par étape pour " + steps + " étapes." : ""));
+            limits.setText(Texts.get("animation.limits", "read", profile.imagesRead(), "duration",
+                profile.imageDuration().map(d -> Texts.get("animation.imageDuration", "seconds", HardwareTexts.seconds(d)))
+                        .orElse(Texts.get("animation.unknownDuration")))
+                + (steps > 1 ? " " + Texts.get("animation.maxHold", "max", maxHold, "steps", steps) : ""));
             try {
                 HardwareAdaptedOutput output = model.adapted();
                 speed.getStyleClass().setAll("label");
@@ -165,7 +175,7 @@ final class AnimationPanel extends VBox {
                     String usual = HardwareTexts.describe(model.rows(), model.columns(), output);
                     speed.setText(usual.substring(usual.indexOf('\n') + 1));
                 } else {
-                    speed.setText("Image fixe : la vitesse ne s'applique pas.");
+                    speed.setText(Texts.get("animation.fixed"));
                 }
             } catch (OperationException e) {
                 speed.getStyleClass().setAll("label", "message-erreur");
@@ -197,8 +207,8 @@ final class AnimationPanel extends VBox {
             var frame = model.frame(index);
             int size = Math.max(frame.matrixConfiguration().rows(), frame.matrixConfiguration().columns());
             thumb.drawLeds(MatrixCanvas.Grid.of(frame), Math.max(3, 64 / size));
-            label.setText("Image " + (index + 1));
-            setAccessibleText("Image " + (index + 1));
+            label.setText(Texts.get("animation.frame", "number", index + 1));
+            setAccessibleText(Texts.get("animation.frame", "number", index + 1));
             setGraphic(content);
         }
     }

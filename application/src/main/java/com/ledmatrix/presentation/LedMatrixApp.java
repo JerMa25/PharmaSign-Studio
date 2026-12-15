@@ -47,8 +47,8 @@ public final class LedMatrixApp extends Application {
         try {
             stage.hide();
             Alert a = new Alert(Alert.AlertType.ERROR, Dialogs.MESSAGES.startupFailure());
-            a.setTitle("Générateur de motifs LED");
-            a.setHeaderText("Démarrage impossible");
+            a.setTitle(Texts.get("app.name"));
+            a.setHeaderText(Texts.get("app.startupFailed"));
             a.showAndWait();
         } finally {
             Platform.exit();
@@ -93,7 +93,7 @@ public final class LedMatrixApp extends Application {
         Runnable showHome = () -> {
             home[0].refresh();
             scene.setRoot(home[0]);
-            stage.setTitle("Générateur de motifs LED · Accueil");
+            stage.setTitle(Texts.get("app.homeTitle", "app", Texts.get("app.name")));
         };
         MainView view = new MainView(stage, model,
                 folder -> openFolder(stage, folder), showHome, reporter, preferences);
@@ -183,8 +183,8 @@ public final class LedMatrixApp extends Application {
             FolderOpener.open(folder);
         } catch (java.io.IOException | RuntimeException e) {
             LOG.log(System.Logger.Level.WARNING, "Ouverture du dossier impossible", e);
-            Dialogs.alert(stage, Alert.AlertType.INFORMATION, "Dossier non ouvert",
-                    "Le dossier n'a pas pu être ouvert automatiquement. Le fichier se trouve ici\u00A0:\n" + folder);
+            Dialogs.alert(stage, Alert.AlertType.INFORMATION, Texts.get("app.folderNotOpened"),
+                    Texts.get("app.folderNotOpened.text", "folder", folder));
         }
     }
 
@@ -194,8 +194,8 @@ public final class LedMatrixApp extends Application {
         if (!java.nio.file.Files.isRegularFile(path)) {
             var error = com.ledmatrix.application.validation.OperationError.of(
                     com.ledmatrix.application.validation.ErrorCode.FILE_NOT_FOUND, "name", path.getFileName().toString());
-            if (Dialogs.confirm(stage, "Fichier introuvable", Dialogs.MESSAGES.message(error) + "\nLe retirer de la liste\u00A0?",
-                    "Retirer de la liste")) {
+            if (Dialogs.confirm(stage, Texts.get("app.fileNotFound"), Texts.get("app.fileNotFound.question", "message", Dialogs.MESSAGES.message(error)),
+                    Texts.get("app.removeFromList"))) {
                 model.forgetRecent(path);
                 home.refresh();
             }

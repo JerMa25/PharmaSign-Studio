@@ -53,7 +53,7 @@ public final class ErrorReporter {
         try {
             OperationException expected = findExpected(error);
             if (expected != null) {
-                show("Opération impossible", messages.message(expected.error()));
+                show(Texts.get("dialog.operationImpossible"), messages.message(expected.error()));
                 return;
             }
             log.log(System.Logger.Level.ERROR, "Erreur inattendue", error);
@@ -62,7 +62,7 @@ public final class ErrorReporter {
             if (signature.equals(lastSignature) && now.isBefore(lastShownAt.plus(REPEAT_WINDOW))) {
                 return;   // même erreur en rafale (par exemple à chaque redessin) : journal seulement
             }
-            if (show("Erreur inattendue", messages.unexpected())) {
+            if (show(Texts.get("dialog.unexpectedError"), messages.unexpected())) {
                 lastSignature = signature;
                 lastShownAt = now;
             }

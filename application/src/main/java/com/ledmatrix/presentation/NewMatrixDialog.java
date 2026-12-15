@@ -27,18 +27,18 @@ final class NewMatrixDialog extends Dialog<Dimensions> {
 
     NewMatrixDialog(WorkspaceModel model, String title, int rows, int columns) {
         setTitle(title);
-        setHeaderText(title + "\nChoisissez les dimensions de votre panneau LED.");
-        ButtonType create = new ButtonType("Créer", ButtonBar.ButtonData.OK_DONE);
+        setHeaderText(Texts.get("newMatrix.header", "title", title));
+        ButtonType create = new ButtonType(Texts.get("newMatrix.create"), ButtonBar.ButtonData.OK_DONE);
         getDialogPane().getButtonTypes().addAll(Dialogs.CANCEL, create);
 
         TextField rowsField = new TextField(Integer.toString(rows));
         TextField colsField = new TextField(Integer.toString(columns));
         var limits = model.limits();
-        Label rowsHelp = new Label("De " + limits.minRows() + " à " + limits.maxRows() + " lignes");
-        Label colsHelp = new Label("De " + limits.minColumns() + " à " + limits.maxColumns() + " colonnes");
+        Label rowsHelp = new Label(Texts.get("newMatrix.rowsRange", "min", limits.minRows(), "max", limits.maxRows()));
+        Label colsHelp = new Label(Texts.get("newMatrix.columnsRange", "min", limits.minColumns(), "max", limits.maxColumns()));
         rowsHelp.getStyleClass().add("secondaire");
         colsHelp.getStyleClass().add("secondaire");
-        CheckBox custom = new CheckBox("Taille personnalisée");
+        CheckBox custom = new CheckBox(Texts.get("newMatrix.custom"));
         Label summary = new Label();
         Label errors = new Label();
         errors.getStyleClass().add("message-erreur");
@@ -48,7 +48,7 @@ final class NewMatrixDialog extends Dialog<Dimensions> {
         ToggleGroup group = new ToggleGroup();
         FlowPane formats = new FlowPane(8, 8);
         for (int[] f : FORMATS) {
-            ToggleButton b = new ToggleButton(f[0] + " × " + f[1] + "\n" + (f[0] * f[1]) + " LED");
+            ToggleButton b = new ToggleButton(Texts.get("newMatrix.format", "rows", f[0], "columns", f[1], "leds", f[0] * f[1]));
             b.getStyleClass().add("format");
             b.setToggleGroup(group);
             b.setSelected(f[0] == rows && f[1] == columns);
@@ -72,8 +72,8 @@ final class NewMatrixDialog extends Dialog<Dimensions> {
             getDialogPane().lookupButton(create).setDisable(!r.isValid());
             errors.setText(r.errors().stream().map(Dialogs.MESSAGES::message).collect(Collectors.joining("\n")));
             summary.setText(r.validValue()
-                    .map(d -> "Taille sélectionnée : " + d.rows() + " lignes × " + d.columns() + " colonnes ("
-                            + d.rows() * d.columns() + " LED) · " + d.rows() * ((d.columns() + 7) / 8) + " octets")
+                    .map(d -> Texts.get("newMatrix.summary", "rows", d.rows(), "columns", d.columns(),
+                            "leds", d.rows() * d.columns(), "bytes", d.rows() * ((d.columns() + 7) / 8)))
                     .orElse(""));
             Dialogs.fit(this);   // 1 ou 2 messages d'erreur : la fenêtre grandit au lieu de les couper
         };
@@ -81,10 +81,10 @@ final class NewMatrixDialog extends Dialog<Dimensions> {
         colsField.textProperty().addListener((o, a, b) -> check.run());
 
         GridPane fields = new GridPane(16, 4);
-        fields.addRow(0, new Label("Lignes (hauteur)"), new Label("Colonnes (largeur)"));
+        fields.addRow(0, new Label(Texts.get("newMatrix.rows")), new Label(Texts.get("newMatrix.columns")));
         fields.addRow(1, rowsField, colsField);
         fields.addRow(2, rowsHelp, colsHelp);
-        VBox content = new VBox(12, new Label("Formats courants"), formats, custom, fields, errors, summary);
+        VBox content = new VBox(12, new Label(Texts.get("newMatrix.formats")), formats, custom, fields, errors, summary);
         content.setPadding(new Insets(8));
         content.setPrefWidth(640);
         getDialogPane().setContent(content);

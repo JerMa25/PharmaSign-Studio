@@ -37,10 +37,10 @@ final class ExportDialog extends Dialog<ExportedFiles> {
 
     ExportDialog(WorkspaceModel model, Path initialFolder, Consumer<Path> openFolder) {
         HardwareProfile hardware = model.hardware();
-        setTitle("Exporter pour le montage");
-        setHeaderText("Exporter pour le montage\nÉtape 4 sur 4 : " + HardwareTexts.header(hardware));
-        ButtonType exportType = new ButtonType("Exporter", ButtonBar.ButtonData.OK_DONE);
-        ButtonType openType = new ButtonType("Ouvrir le dossier", ButtonBar.ButtonData.LEFT);
+        setTitle(Texts.get("export.title"));
+        setHeaderText(Texts.get("export.header", "title", Texts.get("export.title"), "files", HardwareTexts.header(hardware)));
+        ButtonType exportType = new ButtonType(Texts.get("export.export"), ButtonBar.ButtonData.OK_DONE);
+        ButtonType openType = new ButtonType(Texts.get("export.openFolder"), ButtonBar.ButtonData.LEFT);
         getDialogPane().getButtonTypes().addAll(Dialogs.CANCEL, exportType);
 
         TextField name = new TextField(model.suggestedBaseName());
@@ -50,13 +50,13 @@ final class ExportDialog extends Dialog<ExportedFiles> {
         TextField folder = new TextField(initialFolder.toString());
         folder.setEditable(false);
         HBox.setHgrow(folder, Priority.ALWAYS);
-        Button browse = new Button("Parcourir…");
+        Button browse = new Button(Texts.get("export.browse"));
         browse.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         suffix.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         setResizable(true);
         browse.setOnAction(e -> {
             DirectoryChooser chooser = new DirectoryChooser();
-            chooser.setTitle("Dossier de destination");
+            chooser.setTitle(Texts.get("export.folder"));
             File current = new File(folder.getText());
             if (current.isDirectory()) {
                 chooser.setInitialDirectory(current);
@@ -69,7 +69,7 @@ final class ExportDialog extends Dialog<ExportedFiles> {
 
         Label summary = new Label();
         summary.getStyleClass().add("binaire");
-        Label convention = new Label(hardware.convention());
+        Label convention = new Label(HardwareTexts.convention(hardware));
         convention.getStyleClass().add("secondaire");
         List<OperationError> warnings = model.exportWarnings();
         Label warning = new Label(warnings.isEmpty() ? "" : Dialogs.MESSAGES.message(warnings.getFirst()));
@@ -81,7 +81,7 @@ final class ExportDialog extends Dialog<ExportedFiles> {
         result.setVisible(false);
         Dialogs.wrap(summary, convention, warning, result);
 
-        VBox content = new VBox(8, new Label("Nom des fichiers"), new HBox(8, name, suffix), new Label("Dossier de destination"),
+        VBox content = new VBox(8, new Label(Texts.get("export.names")), new HBox(8, name, suffix), new Label(Texts.get("export.folder")),
                 new HBox(8, folder, browse), summary, convention, warning, result);
         content.setPadding(new Insets(8));
         content.setPrefWidth(540);
@@ -115,14 +115,14 @@ final class ExportDialog extends Dialog<ExportedFiles> {
                 destination = Path.of(folder.getText());
                 targets = model.exportTargets(destination, base);
             } catch (IllegalArgumentException ex) {   // InvalidPathException en est une
-                fail(result, "Ce nom de fichier n'est pas valide. Évitez les caractères \\ / : * ? \" < > |.");
+                fail(result, Texts.get("export.invalidName"));
                 Dialogs.fit(this);
                 return;
             }
             List<Path> existing = targets.stream().filter(Files::exists).toList();
-            if (!existing.isEmpty() && !Dialogs.confirm(getDialogPane().getScene().getWindow(), "Remplacer les fichiers ?",
-                    names(existing) + (existing.size() > 1 ? " existent déjà. Les remplacer ?" : " existe déjà. Le remplacer ?"),
-                    "Remplacer")) {
+            if (!existing.isEmpty() && !Dialogs.confirm(getDialogPane().getScene().getWindow(), Texts.get("export.replaceFiles"),
+                    Texts.count("export.exist", existing.size(), "names", names(existing)),
+                    Texts.get("dialog.replace"))) {
                 return;
             }
             try {
@@ -150,17 +150,16 @@ final class ExportDialog extends Dialog<ExportedFiles> {
 
     /** MSG-05, puis la mémoire à programmer avec chaque fichier. */
     private static String success(ExportedFiles files, HardwareProfile hardware) {
-        boolean several = files.paths().size() > 1;
-        StringBuilder text = new StringBuilder(several ? "Fichiers exportés avec succès\n" : "Fichier exporté avec succès\n");
+        StringBuilder text = new StringBuilder(Texts.count("export.success", files.paths().size())).append('\n');
         for (int i = 0; i < files.paths().size(); i++) {
-            text.append("« ").append(files.paths().get(i).getFileName()).append(" » → ")
-                    .append(hardware.memories().get(i).component()).append('\n');
+            text.append(Texts.get("export.success.file", "name", files.paths().get(i).getFileName(),
+                    "component", hardware.memories().get(i).component())).append('\n');
         }
-        return text + "(" + HardwareTexts.thousands(files.bytesPerFile()) + (several ? " octets chacun)" : " octets)");
+        return text + Texts.count("export.success.bytes", files.paths().size(), "bytes", HardwareTexts.thousands(files.bytesPerFile()));
     }
 
     private static String names(List<Path> files) {
-        return String.join(" et ", files.stream().map(p -> "« " + p.getFileName() + " »").toList());
+        return String.join(" " + Texts.get("export.and") + " ", files.stream().map(p -> Texts.get("export.fileName", "name", p.getFileName())).toList());
     }
 
     private static void fail(Label result, String message) {

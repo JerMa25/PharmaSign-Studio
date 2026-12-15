@@ -11,31 +11,29 @@ import javafx.scene.layout.VBox;
 /** « Aide et raccourcis clavier » (maquette 12 de Tasse), ouverte par F1. */
 final class HelpDialog extends Dialog<Void> {
 
-    private static final String[][] SHORTCUTS = {
-            {"Nouvelle matrice", "Ctrl + N"}, {"Ouvrir un projet", "Ctrl + O"}, {"Enregistrer", "Ctrl + S"},
-            {"Enregistrer sous", "Ctrl + Maj + S"}, {"Exporter en .bin", "Ctrl + E"}, {"Annuler", "Ctrl + Z"},
-            {"Rétablir", "Ctrl + Y"}, {"Zoom avant / arrière", "Ctrl + + / -"}, {"Se déplacer dans la grille", "Flèches"},
-            {"Appliquer l'outil", "Espace / Entrée"}, {"Basculer / Allumer / Éteindre", "B / A / E"}, {"Afficher cette aide", "F1"}};
+    /** Raccourcis : chaque nom désigne la clé help.shortcut.nom (action) et help.shortcut.nom.keys (touches). */
+    private static final String[] SHORTCUTS = {
+            "newMatrix", "open", "save", "saveAs", "export", "undo", "redo", "zoom", "move", "apply", "tools", "help"};
 
     HelpDialog() {
-        setTitle("Aide et raccourcis clavier");
-        setHeaderText("Aide et raccourcis clavier\nGuide rapide pour créer votre motif LED et l'exporter en .bin.");
-        getDialogPane().getButtonTypes().add(new ButtonType("Fermer", javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE));
+        setTitle(Texts.get("help.title"));
+        setHeaderText(Texts.get("help.header", "title", Texts.get("help.title")));
+        getDialogPane().getButtonTypes().add(new ButtonType(Texts.get("dialog.close"), javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE));
 
-        VBox how = new VBox(8, title("Comment fonctionne l'application ?"),
-                step("1. Choisir la matrice", "Indiquez le nombre de lignes et de colonnes de votre panneau LED (8 × 8 par défaut)."),
-                step("2. Créer votre motif", "Cliquez directement sur les cases, choisissez un modèle prêt dans la Bibliothèque ou tapez un mot court dans Texte."),
-                step("3. Vérifier et exporter", "Contrôlez le rendu lumineux dans l'aperçu sombre, puis cliquez sur « Exporter le fichier .bin » pour obtenir le fichier prêt à copier."));
+        VBox how = new VBox(8, title(Texts.get("help.how")),
+                step(Texts.get("help.step1"), Texts.get("help.step1.text")),
+                step(Texts.get("help.step2"), Texts.get("help.step2.text")),
+                step(Texts.get("help.step3"), Texts.get("help.step3.text")));
         how.setPrefWidth(340);
 
         GridPane table = new GridPane(24, 6);
-        table.addRow(0, header("Action"), header("Raccourci"));
+        table.addRow(0, header(Texts.get("help.action")), header(Texts.get("help.shortcut")));
         for (int i = 0; i < SHORTCUTS.length; i++) {
-            Label key = new Label(SHORTCUTS[i][1]);
+            Label key = new Label(Texts.get("help.shortcut." + SHORTCUTS[i] + ".keys"));
             key.getStyleClass().add("binaire");
-            table.addRow(i + 1, new Label(SHORTCUTS[i][0]), key);
+            table.addRow(i + 1, new Label(Texts.get("help.shortcut." + SHORTCUTS[i])), key);
         }
-        VBox keys = new VBox(8, title("Raccourcis clavier"), table);
+        VBox keys = new VBox(8, title(Texts.get("help.shortcuts")), table);
         HBox content = new HBox(24, how, keys);
         content.setPadding(new Insets(8));
         getDialogPane().setContent(content);

@@ -11,7 +11,7 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 final class Appearance {
 
     private static final ReadOnlyObjectWrapper<Palette> PALETTE =
-            new ReadOnlyObjectWrapper<>(Palette.of(false, LedTint.VERT));
+            new ReadOnlyObjectWrapper<>(Palette.of(false, LedTint.GREEN));
 
     private Appearance() {
     }

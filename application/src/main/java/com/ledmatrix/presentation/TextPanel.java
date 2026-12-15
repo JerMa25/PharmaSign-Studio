@@ -33,13 +33,13 @@ final class TextPanel extends VBox {
         super(8);
         this.model = model;
         getStyleClass().add("panneau");
-        input.setPromptText("Par exemple : OUVERT");
-        input.setAccessibleText("Texte à afficher");
+        input.setPromptText(Texts.get("text.prompt"));
+        input.setAccessibleText(Texts.get("text.input"));
         counter.getStyleClass().add("secondaire");
-        Label font = new Label("Police matricielle 5 × 7, une colonne vide entre les caractères, texte centré verticalement.");
+        Label font = new Label(Texts.get("text.font"));
         font.setWrapText(true);
         font.getStyleClass().add("secondaire");
-        Button convert = new Button("Convertir");
+        Button convert = new Button(Texts.get("text.convert"));
         convert.getStyleClass().add("primaire");
         convert.setMaxWidth(Double.MAX_VALUE);
         convert.setOnAction(e -> convert(true));
@@ -55,12 +55,12 @@ final class TextPanel extends VBox {
         debounce.setOnFinished(e -> convert(false));
         input.textProperty().addListener((o, a, text) -> {
             int n = (int) text.codePoints().count();
-            counter.setText(n + (n > 1 ? " caractères saisis" : " caractère saisi"));
+            counter.setText(Texts.count("text.counter", n));
             debounce.playFromStart();   // conversion à la frappe après 300 ms d'inactivité (CMP-05)
         });
         input.setOnAction(e -> convert(true));
-        counter.setText("0 caractère saisi");
-        getChildren().addAll(new Label("Texte à afficher"), input, counter, font, convert, error, warnings, info);
+        counter.setText(Texts.count("text.counter", 0));
+        getChildren().addAll(new Label(Texts.get("text.input")), input, counter, font, convert, error, warnings, info);
     }
 
     /** La matrice a changé (nouvelle, ouverte, redimensionnée) : l'explication affichée n'est plus valable. */
@@ -85,10 +85,8 @@ final class TextPanel extends VBox {
             show(warnings, w.isEmpty() ? null : w.stream().map(Dialogs.MESSAGES::message).distinct().collect(Collectors.joining("\n")));
             var m = model.matrix();
             show(info, model.isBand()
-                    ? "Le texte demande " + model.columns() + " colonnes : il devient une bande de " + model.columns()
-                            + " colonnes. Votre matrice " + m.rows() + " × " + m.columns() + " en affiche " + m.columns()
-                            + " à la fois (cadre orange) ; le circuit fera défiler le texte. Le .bin contient toute la bande."
-                    : "Le texte « " + text + " » tient dans votre matrice " + m.rows() + " × " + m.columns() + ".");
+                    ? Texts.get("text.band", "columns", model.columns(), "rows", m.rows(), "matrixColumns", m.columns())
+                    : Texts.get("text.fits", "text", text, "rows", m.rows(), "columns", m.columns()));
         } catch (OperationException e) {
             show(info, null);
             show(error, Dialogs.MESSAGES.message(e.error()));

@@ -1,6 +1,7 @@
 package com.ledmatrix.presentation;
 
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import javafx.scene.paint.Color;
 
@@ -16,26 +17,24 @@ import javafx.scene.paint.Color;
 enum LedTint {
 
     /** Par défaut : le montage de l'équipe utilise MATRIX-8X8-GREEN (valeurs de Proteus telles quelles). */
-    VERT("Vert (par défaut)", "MATRIX-8X8-GREEN", "#18F400", "#0E5B00"),
-    ROUGE("Rouge", "MATRIX-8X8-RED", "#FF2B2B", "#7A0601"),
-    ORANGE("Orange", "MATRIX-8X8-ORANGE", "#FEAC01", "#965802"),
-    BLEU("Bleu", "MATRIX-8X8-BLUE", "#7070FF", "#09018B");
+    GREEN("MATRIX-8X8-GREEN", "#18F400", "#0E5B00"),
+    RED("MATRIX-8X8-RED", "#FF2B2B", "#7A0601"),
+    ORANGE("MATRIX-8X8-ORANGE", "#FEAC01", "#965802"),
+    BLUE("MATRIX-8X8-BLUE", "#7070FF", "#09018B");
 
-    private final String label;
     private final String proteusDevice;
     private final Color on;
     private final Color off;
 
-    LedTint(String label, String proteusDevice, String on, String off) {
-        this.label = label;
+    LedTint(String proteusDevice, String on, String off) {
         this.proteusDevice = proteusDevice;
         this.on = Color.web(on);
         this.off = Color.web(off);
     }
 
-    /** Libellé du menu Affichage. */
+    /** Libellé du menu Affichage (clé tint.GREEN, tint.RED…). */
     String label() {
-        return label;
+        return Texts.get("tint." + name());
     }
 
     /** Composant de Proteus dont la teinte est reprise. */
@@ -53,13 +52,20 @@ enum LedTint {
         return off;
     }
 
+    /** Noms des premières versions, encore lus pour garder la préférence déjà enregistrée. */
+    private static final Map<String, LedTint> FORMER_NAMES = Map.of("VERT", GREEN, "ROUGE", RED, "BLEU", BLUE);
+
     /** Relit une préférence enregistrée ; vide si la valeur est inconnue. */
     static Optional<LedTint> parse(String name) {
         if (name == null) {
             return Optional.empty();
         }
+        String key = name.strip().toUpperCase(Locale.ROOT);
+        if (FORMER_NAMES.containsKey(key)) {
+            return Optional.of(FORMER_NAMES.get(key));
+        }
         try {
-            return Optional.of(valueOf(name.strip().toUpperCase(Locale.ROOT)));
+            return Optional.of(valueOf(key));
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }

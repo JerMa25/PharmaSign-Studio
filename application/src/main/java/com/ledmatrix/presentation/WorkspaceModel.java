@@ -60,7 +60,7 @@ public final class WorkspaceModel {
     static final int MAX_FRAMES = 256;
 
     static final int HISTORY_LIMIT = 50;
-    static final String UNTITLED = "Sans titre";
+    static final String UNTITLED = Texts.get("main.untitled");
     static final String PROJECT_EXTENSION = ".ledproj";
 
     private final ApplicationServices app;
@@ -632,7 +632,7 @@ public final class WorkspaceModel {
     /** Nom de base proposé pour enregistrer ou exporter (sans extension). */
     public String suggestedBaseName() {
         String name = documentName();
-        return name.endsWith(PROJECT_EXTENSION) ? name.substring(0, name.length() - PROJECT_EXTENSION.length()) : "motif-sans-nom";
+        return name.endsWith(PROJECT_EXTENSION) ? name.substring(0, name.length() - PROJECT_EXTENSION.length()) : Texts.get("main.defaultFileName");
     }
 
     /**

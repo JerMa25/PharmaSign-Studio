@@ -15,6 +15,7 @@ import java.util.prefs.Preferences;
 final class LocalPreferences {
 
     private static final System.Logger LOG = System.getLogger(LocalPreferences.class.getName());
+    /** Clés de stockage : des données, gardées telles quelles pour relire les préférences existantes. */
     private static final String MONTAGE = "montage";
     private static final String LED_TINT = "teinte-led";
 
@@ -30,17 +31,17 @@ final class LocalPreferences {
     }
 
     /** Nom du montage choisi lors de la dernière session ({@code HardwareProfile.name()}). */
-    Optional<String> montage() {
+    Optional<String> hardwareProfile() {
         return read(MONTAGE);
     }
 
-    void montage(String name) {
+    void hardwareProfile(String name) {
         write(MONTAGE, name);
     }
 
-    /** Teinte des LED de l'aperçu ; VERT si rien n'est enregistré ou si la valeur est inconnue. */
+    /** Teinte des LED de l'aperçu ; GREEN si rien n'est enregistré ou si la valeur est inconnue. */
     LedTint ledTint() {
-        return read(LED_TINT).flatMap(LedTint::parse).orElse(LedTint.VERT);
+        return read(LED_TINT).flatMap(LedTint::parse).orElse(LedTint.GREEN);
     }
 
     void ledTint(LedTint tint) {

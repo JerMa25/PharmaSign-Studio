@@ -53,7 +53,7 @@ final class LibraryPanel extends VBox {
         // les vignettes remplissent la largeur disponible (2 par ligne dans un panneau étroit)
         tiles.prefWrapLengthProperty().bind(scroll.widthProperty().subtract(18));
         errorBox.getStyleClass().add("encadre-erreur");
-        getChildren().addAll(new Label("Catégorie"), categories, new Label("Modèles disponibles"), scroll, previewBox);
+        getChildren().addAll(new Label(Texts.get("library.category")), categories, new Label(Texts.get("library.available")), scroll, previewBox);
     }
 
     /** Recharge (à l'ouverture de l'onglet : la taille de la matrice a pu changer). */
@@ -79,11 +79,11 @@ final class LibraryPanel extends VBox {
 
     /** Maquette 14, cas 5 : bibliothèque inaccessible ; dessin et texte restent possibles. */
     private void unavailable(OperationException e) {
-        Label title = new Label("Bibliothèque inaccessible");
+        Label title = new Label(Texts.get("library.unavailable"));
         title.getStyleClass().add("message-erreur");
         Label text = new Label(Dialogs.MESSAGES.message(e.error()));
         text.setWrapText(true);
-        Button retry = new Button("Réessayer");
+        Button retry = new Button(Texts.get("library.retry"));
         retry.setOnAction(a -> reload());
         errorBox.getChildren().setAll(title, text, retry);
         if (!getChildren().contains(errorBox)) {
@@ -103,7 +103,7 @@ final class LibraryPanel extends VBox {
         try {
             var patterns = model.libraryPatterns(c.id());
             if (patterns.isEmpty()) {   // maquette 14, cas 4
-                Label empty = new Label("Aucun motif dans « " + c.name() + " ».");
+                Label empty = new Label(Texts.get("library.emptyCategory", "category", c.name()));
                 empty.getStyleClass().add("secondaire");
                 tiles.getChildren().add(empty);
                 return;
@@ -141,7 +141,7 @@ final class LibraryPanel extends VBox {
     private void preview(PatternSummary s, Pattern p) {
         MatrixCanvas big = new MatrixCanvas(true);
         big.drawLeds(MatrixCanvas.Grid.of(p), Math.max(4, 160 / Math.max(p.matrixConfiguration().rows(), p.matrixConfiguration().columns())));
-        Label title = new Label("Aperçu : " + s.name());
+        Label title = new Label(Texts.get("library.preview", "name", s.name()));
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         Label size = new Label(p.matrixConfiguration().rows() + " × " + p.matrixConfiguration().columns());
@@ -149,7 +149,7 @@ final class LibraryPanel extends VBox {
         VBox canvasBox = new VBox(big);
         canvasBox.setAlignment(Pos.CENTER);
         canvasBox.getStyleClass().add("fond-led");
-        Button load = new Button("Charger dans la grille");
+        Button load = new Button(Texts.get("library.load"));
         load.getStyleClass().add("primaire");
         load.setMaxWidth(Double.MAX_VALUE);
         load.setOnAction(e -> load(s));
@@ -170,11 +170,11 @@ final class LibraryPanel extends VBox {
                 try {
                     model.placeLibraryPattern(p, placement);
                 } catch (OperationException e) {
-                    Dialogs.error(owner, "Chargement impossible", e);
+                    Dialogs.error(owner, Texts.get("library.loadFailed"), e);
                 }
             });
         } catch (OperationException e) {
-            Dialogs.error(owner, "Chargement impossible", e);
+            Dialogs.error(owner, Texts.get("library.loadFailed"), e);
         }
     }
 

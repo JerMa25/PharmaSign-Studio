@@ -21,8 +21,8 @@ final class Dialogs {
      * Boutons « Annuler » et « Fermer » écrits en français : ButtonType.CANCEL et ButtonType.CLOSE de
      * JavaFX prennent la langue du système (« Cancel », « Close » sur un système réglé en anglais).
      */
-    static final ButtonType CANCEL = new ButtonType("Annuler", ButtonBar.ButtonData.CANCEL_CLOSE);
-    static final ButtonType CLOSE = new ButtonType("Fermer", ButtonBar.ButtonData.CANCEL_CLOSE);
+    static final ButtonType CANCEL = new ButtonType(Texts.get("dialog.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
+    static final ButtonType CLOSE = new ButtonType(Texts.get("dialog.close"), ButtonBar.ButtonData.CANCEL_CLOSE);
 
     private Dialogs() {
     }
@@ -64,7 +64,7 @@ final class Dialogs {
 
     static boolean confirm(Window owner, String title, String text, String okLabel) {
         ButtonType ok = new ButtonType(okLabel, ButtonBar.ButtonData.OK_DONE);
-        ButtonType cancel = new ButtonType("Annuler", ButtonBar.ButtonData.CANCEL_CLOSE);
+        ButtonType cancel = new ButtonType(Texts.get("dialog.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
         Alert a = new Alert(Alert.AlertType.CONFIRMATION, text, ok, cancel);
         a.initOwner(owner);
         a.setTitle(title);
@@ -74,14 +74,14 @@ final class Dialogs {
 
     /** MSG-10 (UXD) et maquette 11 : Enregistrer, Ne pas enregistrer, Annuler. */
     static UnsavedChoice unsaved(Window owner, String documentName) {
-        ButtonType save = new ButtonType("Enregistrer", ButtonBar.ButtonData.YES);
-        ButtonType discard = new ButtonType("Ne pas enregistrer", ButtonBar.ButtonData.NO);
-        ButtonType cancel = new ButtonType("Annuler", ButtonBar.ButtonData.CANCEL_CLOSE);
+        ButtonType save = new ButtonType(Texts.get("dialog.save"), ButtonBar.ButtonData.YES);
+        ButtonType discard = new ButtonType(Texts.get("dialog.discard"), ButtonBar.ButtonData.NO);
+        ButtonType cancel = new ButtonType(Texts.get("dialog.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
         Alert a = new Alert(Alert.AlertType.WARNING,
-                "Enregistrer les modifications de « " + documentName + " » avant de fermer ?", save, discard, cancel);
+                Texts.get("dialog.unsaved.question", "name", documentName), save, discard, cancel);
         a.initOwner(owner);
-        a.setTitle("Modifications non enregistrées");
-        a.setHeaderText("Modifications non enregistrées");
+        a.setTitle(Texts.get("dialog.unsaved"));
+        a.setHeaderText(Texts.get("dialog.unsaved"));
         Optional<ButtonType> r = a.showAndWait();
         if (r.isEmpty() || r.get() == cancel) {
             return UnsavedChoice.CANCEL;
