@@ -672,13 +672,14 @@ class WorkspaceModelTest {
         }
 
         @Test
-        @DisplayName("Export d'une animation de 2 images en automatique : 2 étapes qui remplissent les 256 images")
+        @DisplayName("Export d'une animation de 2 images en automatique : 4 images (0,41 s) par étape, aucune image éteinte")
         void export() {
             model.resize(16, 16);
             model.addFrame();
             var out = model.adapted();
             assertEquals(2, out.steps());
-            assertEquals(256, out.cycleImages());
+            assertEquals(8, out.cycleImages());
+            assertEquals(32, out.repetitions());
             model.setImagesPerStep(5);
             assertEquals(10, model.adapted().cycleImages());
             assertEquals(2, model.playbackSteps().size());

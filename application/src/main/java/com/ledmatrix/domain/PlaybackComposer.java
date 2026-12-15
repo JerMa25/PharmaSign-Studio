@@ -1,5 +1,6 @@
 package com.ledmatrix.domain;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -60,12 +61,52 @@ public final class PlaybackComposer {
         return new BinaryRepresentation(out, band.rows(), width, bytesPerRow, band.encoding());
     }
 
-    /** Vitesse automatique : chaque étape est tenue le plus longtemps possible, le cycle remplit les images lues. */
+    /**
+     * Bornes de la vitesse automatique d'une animation. Le plancher suit WCAG 2.2, critère 2.3.1
+     * (pas plus de 3 flashs par seconde, par précaution pour les personnes photosensibles) ; le plafond
+     * garde l'animation vivante ; la cible se lit sans effort.
+     */
+    public static final Duration MIN_AUTOMATIC_STEP = Duration.ofMillis(334);
+    public static final Duration TARGET_AUTOMATIC_STEP = Duration.ofMillis(500);
+    public static final Duration MAX_AUTOMATIC_STEP = Duration.ofSeconds(1);
+
+    /**
+     * Vitesse automatique : nombre d'images du circuit par étape.
+     *
+     * <ul>
+     *   <li>Une seule étape (image fixe) : elle remplit toutes les images lues.</li>
+     *   <li>Horloge connue : parmi les durées d'étape comprises entre {@link #MIN_AUTOMATIC_STEP} et
+     *       {@link #MAX_AUTOMATIC_STEP}, celle qui laisse le moins d'images éteintes en fin de mémoire
+     *       (pas de trou noir à chaque boucle), puis la plus proche de {@link #TARGET_AUTOMATIC_STEP}.</li>
+     *   <li>Horloge inconnue, ou aucune durée dans ces bornes : chaque étape est tenue le plus longtemps
+     *       possible, le cycle remplit les images lues.</li>
+     * </ul>
+     */
     public static int automaticImagesPerStep(HardwareProfile profile, int steps) {
         if (steps < 1) {
             throw new IllegalArgumentException("au moins une étape");
         }
-        return Math.max(1, profile.imagesRead() / steps);
+        int longest = Math.max(1, profile.imagesRead() / steps);
+        if (steps == 1 || profile.imageDuration().isEmpty()) {
+            return longest;
+        }
+        Duration image = profile.imageDuration().get();
+        int best = -1;
+        long bestRest = Long.MAX_VALUE, bestGap = Long.MAX_VALUE;
+        for (int hold = 1; hold <= longest; hold++) {
+            Duration step = image.multipliedBy(hold);
+            if (step.compareTo(MIN_AUTOMATIC_STEP) < 0 || step.compareTo(MAX_AUTOMATIC_STEP) > 0) {
+                continue;
+            }
+            long rest = profile.imagesRead() % ((long) steps * hold);
+            long gap = Math.abs(step.minus(TARGET_AUTOMATIC_STEP).toNanos());
+            if (rest < bestRest || (rest == bestRest && gap < bestGap)) {
+                best = hold;
+                bestRest = rest;
+                bestGap = gap;
+            }
+        }
+        return best > 0 ? best : longest;
     }
 
     /** Nombre maximal d'étapes, ou d'images par étape, pour que le cycle tienne dans les images lues. */

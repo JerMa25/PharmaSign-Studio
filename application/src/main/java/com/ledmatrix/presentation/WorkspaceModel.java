@@ -9,6 +9,7 @@ import com.ledmatrix.application.validation.ValidationResult;
 import com.ledmatrix.domain.BinaryRepresentation;
 import com.ledmatrix.domain.CellState;
 import com.ledmatrix.domain.HardwareAdaptedOutput;
+import com.ledmatrix.domain.HardwareClock;
 import com.ledmatrix.domain.HardwareProfile;
 import com.ledmatrix.application.validation.OperationException;
 import com.ledmatrix.application.validation.ErrorCode;
@@ -600,6 +601,26 @@ public final class WorkspaceModel {
             return;
         }
         app.exportBinary().select(index);
+        changed();
+    }
+
+    /** Horloge du schéma pour le montage choisi, si elle est connue (valeurs proposées par défaut). */
+    public Optional<HardwareClock> schematicClock() {
+        return app.exportBinary().schematicClock(hardwareIndex());
+    }
+
+    /**
+     * Horloge d'un montage, réglée par l'utilisateur (vide : inconnue) : seules la durée affichée, la
+     * vitesse automatique et l'aperçu changent. Préférence du poste : le document n'est pas modifié.
+     */
+    public void useClock(int index, Optional<HardwareClock> clock) {
+        app.exportBinary().useClock(index, clock);
+        changed();
+    }
+
+    /** Revient à l'horloge du schéma pour ce montage. */
+    public void useSchematicClock(int index) {
+        app.exportBinary().useSchematicClock(index);
         changed();
     }
 

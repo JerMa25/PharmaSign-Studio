@@ -6,13 +6,17 @@ import com.ledmatrix.application.validation.ErrorCode;
 import com.ledmatrix.application.validation.OperationError;
 import com.ledmatrix.application.validation.OperationException;
 import com.ledmatrix.domain.BinaryRepresentation;
+import com.ledmatrix.domain.ClockedHardwareAdapter;
 import com.ledmatrix.domain.HardwareAdaptedOutput;
 import com.ledmatrix.domain.HardwareAdapter;
+import com.ledmatrix.domain.HardwareClock;
 import com.ledmatrix.domain.HardwareProfile;
 import com.ledmatrix.domain.PlaybackComposer;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * OS-06, étapes 5 et 6 (SDD) : écrire les fichiers à programmer dans les EPROM.
@@ -34,6 +38,9 @@ import java.util.Objects;
 public final class ExportBinaryUseCase {
 
     private final BinaryFileWriterPort writer;
+    /** Montages tels que livrés (horloge du schéma). */
+    private final List<HardwareAdapter> schematics;
+    /** Montages en service : ceux d'origine, ou corrigés par l'horloge que l'utilisateur a réglée. */
     private final List<HardwareAdapter> montages;
     private final BinaryIntegrityValidator integrity = new BinaryIntegrityValidator();
     private HardwareAdapter hardware;
@@ -48,7 +55,8 @@ public final class ExportBinaryUseCase {
      */
     public ExportBinaryUseCase(BinaryFileWriterPort writer, List<HardwareAdapter> montages) {
         this.writer = Objects.requireNonNull(writer);
-        this.montages = List.copyOf(montages);
+        this.schematics = List.copyOf(montages);
+        this.montages = new ArrayList<>(this.schematics);
         if (this.montages.isEmpty()) {
             throw new IllegalArgumentException("il faut au moins un montage");
         }
@@ -80,6 +88,37 @@ public final class ExportBinaryUseCase {
      */
     public void select(int index) {
         hardware = montages.get(Objects.checkIndex(index, montages.size()));
+    }
+
+    /**
+     * Règle l'horloge d'un montage (fréquence mesurée sur la carte, autre diviseur…). Les octets
+     * produits ne changent pas ; la durée d'une image, la vitesse automatique et les textes suivent.
+     *
+     * @param clock la nouvelle horloge, ou vide si elle est inconnue
+     */
+    public void useClock(int index, Optional<HardwareClock> clock) {
+        Objects.checkIndex(index, montages.size());
+        boolean selected = montages.get(index) == hardware;
+        HardwareAdapter clocked = new ClockedHardwareAdapter(schematics.get(index), clock.orElse(null));
+        montages.set(index, clocked);
+        if (selected) {
+            hardware = clocked;
+        }
+    }
+
+    /** Revient à l'horloge du schéma pour ce montage. */
+    public void useSchematicClock(int index) {
+        Objects.checkIndex(index, montages.size());
+        boolean selected = montages.get(index) == hardware;
+        montages.set(index, schematics.get(index));
+        if (selected) {
+            hardware = schematics.get(index);
+        }
+    }
+
+    /** Horloge du schéma pour ce montage, si elle est connue (valeurs à proposer par défaut). */
+    public Optional<HardwareClock> schematicClock(int index) {
+        return schematics.get(Objects.checkIndex(index, schematics.size())).profile().knownClock();
     }
 
     /**
@@ -137,7 +176,7 @@ public final class ExportBinaryUseCase {
             steps = band.columns() > panel.panelColumns()
                     ? PlaybackComposer.scrollSteps(band, panel.panelColumns()) : List.of(band);
         } else {
-            steps = new java.util.ArrayList<>(frames.size());
+            steps = new ArrayList<>(frames.size());
             for (int i = 0; i < frames.size(); i++) {
                 BinaryRepresentation frame = integrity.validate(frames.get(i)).orThrow();
                 checkHeight(frame, panel);
