@@ -1,6 +1,8 @@
 // Adaptation matérielle (C14), ajoutée le 15 déc. 2026 par le membre 4 (décision de l'utilisatrice).
 package com.ledmatrix.domain;
 
+import java.time.Duration;
+
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.IntStream;
@@ -47,13 +49,21 @@ public final class TwoEpromPanelAdapter implements HardwareAdapter {
     /** Largeur maximale d'un motif qui défile : un cycle (colonnes + 16 images) doit tenir dans 256 images. */
     private static final int MAX_COLUMNS = IMAGES_READ - COLUMNS;
 
+    /**
+     * Durée d'une image sur le schéma Proteus de l'équipe : horloge de 2 500 Hz, divisée par 16
+     * (U8:A), puis 16 colonnes par image, soit 2 500 / 16 / 16 = 9,765 625 images par seconde.
+     * Mesuré en simulation : 64 images en 6,55 s. Sur le montage réel, elle suit son horloge.
+     */
+    private static final Duration IMAGE_PERIOD = Duration.ofNanos(102_400_000);
+
     private static final HardwareProfile PROFILE = new HardwareProfile(
             "Panneau 16 × 16, EPROM U4 et U5", ROWS, COLUMNS, MAX_COLUMNS,
             List.of(new HardwareMemory("U4", "C1-C8", "EPROM U4"), new HardwareMemory("U5", "C9-C16", "EPROM U5")),
             EPROM_BYTES, IMAGES_READ,
             IntStream.range(0, BYTES_PER_IMAGE).mapToObj(TwoEpromPanelAdapter::ledsAt).toList(),
             "Une colonne du panneau par octet, bit 0 = LED du haut ; 16 octets par image ; "
-                    + "1 = allumée ; ni en-tête ni métadonnée. Programmez « _U4 » dans U4 et « _U5 » dans U5.");
+                    + "1 = allumée ; ni en-tête ni métadonnée. Programmez « _U4 » dans U4 et « _U5 » dans U5.",
+            IMAGE_PERIOD);
 
     private static String ledsAt(int address) {
         int column = address % 8 + 1;

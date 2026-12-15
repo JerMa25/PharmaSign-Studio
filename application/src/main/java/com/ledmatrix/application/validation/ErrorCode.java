@@ -43,7 +43,9 @@ public enum ErrorCode {
 
     // --- Montage de l'équipe (export U4 / U5, décision du 15 déc. ; PROPOSITION : aucun MSG dans l'UXD, texte à faire valider par Saturation) ---
     CIRCUIT_TOO_TALL(null, Severity.ERROR),              // plus de lignes que le panneau (16 pour le montage de l'équipe)
-    CIRCUIT_TOO_LONG(null, Severity.ERROR);              // plus large que le maximum du montage (240 pour celui de l'équipe)
+    CIRCUIT_TOO_LONG(null, Severity.ERROR),              // plus large que le maximum du montage (240 pour celui de l'équipe)
+    ANIMATION_TOO_LONG(null, Severity.ERROR),            // cycle d'animation ou de défilement plus long que les images lues
+    ANIMATION_FRAME_TOO_WIDE(null, Severity.ERROR);      // image d'animation plus large que le panneau              // plus large que le maximum du montage (240 pour celui de l'équipe)
 
     /** Gravité : une ERREUR bloque l'opération, un AVERTISSEMENT la laisse continuer. */
     public enum Severity { ERROR, WARNING }

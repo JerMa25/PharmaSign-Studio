@@ -224,4 +224,60 @@ class ExportBinaryUseCaseTest {
         assertThrows(IllegalArgumentException.class, () -> new ExportBinaryUseCase(writer,
                 List.of(new TwoEpromPanelAdapter(), new TwoEpromPanelAdapter())));
     }
+
+    /** Image pleine de 16 × columns (toutes les LED allumées), encodée MSB d'abord. */
+    private static BinaryRepresentation full(int columns) {
+        int bytesPerRow = (columns + 7) / 8;
+        byte[] payload = new byte[16 * bytesPerRow];
+        for (int r = 0; r < 16; r++) {
+            for (int c = 0; c < columns; c++) {
+                payload[r * bytesPerRow + c / 8] |= (byte) (0x80 >>> (c % 8));
+            }
+        }
+        return new BinaryRepresentation(payload, 16, columns, bytesPerRow);
+    }
+
+    @Test
+    @DisplayName("Animation : une seule image en vitesse automatique donne exactement l'export habituel")
+    void animationUneImage() {
+        HardwareAdaptedOutput usual = useCase.prepare(full(16));
+        HardwareAdaptedOutput same = useCase.prepare(List.of(full(16)), 0);
+        assertArrayEquals(usual.memory(0), same.memory(0));
+        assertArrayEquals(usual.memory(1), same.memory(1));
+    }
+
+    @Test
+    @DisplayName("Animation trop longue pour les 256 images lues : ANIMATION_TOO_LONG, rien n'est écrit")
+    void animationTropLongue() {
+        OperationException e = assertThrows(OperationException.class,
+                () -> useCase.execute(List.of(full(16), full(16)), 200, FOLDER, "anim"));
+        assertEquals(ErrorCode.ANIMATION_TOO_LONG, e.error().code());
+        assertEquals(400L, e.error().detail("images"));
+        assertTrue(writer.written.isEmpty());
+    }
+
+    @Test
+    @DisplayName("Image d'animation plus large que le panneau : ANIMATION_FRAME_TOO_WIDE (image 2)")
+    void imageTropLarge() {
+        OperationException e = assertThrows(OperationException.class,
+                () -> useCase.prepare(List.of(full(16), full(20)), 1));
+        assertEquals(ErrorCode.ANIMATION_FRAME_TOO_WIDE, e.error().code());
+        assertEquals(2, e.error().detail("frame"));
+    }
+
+    @Test
+    @DisplayName("Défilement ralenti : 2 images par position, cycle de 2 × (colonnes + 16) images")
+    void defilementRalenti() {
+        HardwareAdaptedOutput out = useCase.prepare(List.of(full(40)), 2);
+        assertEquals(2 * (40 + 16), out.cycleImages());
+        assertEquals(40 + 16, out.steps());
+    }
+
+    @Test
+    @DisplayName("Avertissement MSG-12 pour une animation : seulement si toutes les images sont éteintes")
+    void avertissementAnimation() {
+        BinaryRepresentation off = new BinaryRepresentation(new byte[32], 16, 16, 2);
+        assertEquals(1, useCase.warnings(List.of(off, off)).size());
+        assertTrue(useCase.warnings(List.of(off, full(16))).isEmpty());
+    }
 }

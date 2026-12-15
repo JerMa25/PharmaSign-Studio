@@ -9,6 +9,7 @@ import com.ledmatrix.domain.BinaryRepresentation;
 import com.ledmatrix.domain.HardwareAdaptedOutput;
 import com.ledmatrix.domain.HardwareAdapter;
 import com.ledmatrix.domain.HardwareProfile;
+import com.ledmatrix.domain.PlaybackComposer;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
@@ -100,6 +101,87 @@ public final class ExportBinaryUseCase {
                     "columns", checked.columns(), "max", panel.maxColumns()));
         }
         return hardware.adapt(checked);
+    }
+
+    /**
+     * Comme {@link #prepare(BinaryRepresentation)}, pour une suite d'images ou une vitesse choisie.
+     *
+     * <ul>
+     *   <li>Une seule image et {@code imagesPerStep} = 0 : comportement du montage, inchangé (image fixe,
+     *       ou défilement à sa vitesse propre).</li>
+     *   <li>Une seule image plus large que le panneau et {@code imagesPerStep} &gt; 0 : défilement dont
+     *       chaque position est tenue {@code imagesPerStep} images.</li>
+     *   <li>Plusieurs images : animation, chaque image tenue {@code imagesPerStep} images (0 :
+     *       automatique, le cycle remplit les images lues).</li>
+     * </ul>
+     *
+     * @throws OperationException CIRCUIT_TOO_TALL, CIRCUIT_TOO_LONG, ANIMATION_FRAME_TOO_WIDE,
+     *         ANIMATION_TOO_LONG, ou un défaut d'intégrité (MSG-19)
+     */
+    public HardwareAdaptedOutput prepare(List<BinaryRepresentation> frames, int imagesPerStep) {
+        if (frames.isEmpty() || imagesPerStep < 0) {
+            throw new IllegalArgumentException("au moins une image, et une durée positive ou nulle");
+        }
+        if (frames.size() == 1 && imagesPerStep == 0) {
+            return prepare(frames.getFirst());
+        }
+        HardwareProfile panel = hardware.profile();
+        List<BinaryRepresentation> steps;
+        if (frames.size() == 1) {
+            BinaryRepresentation band = integrity.validate(frames.getFirst()).orThrow();
+            checkHeight(band, panel);
+            if (band.columns() > panel.maxColumns()) {
+                throw new OperationException(OperationError.of(ErrorCode.CIRCUIT_TOO_LONG,
+                        "columns", band.columns(), "max", panel.maxColumns()));
+            }
+            steps = band.columns() > panel.panelColumns()
+                    ? PlaybackComposer.scrollSteps(band, panel.panelColumns()) : List.of(band);
+        } else {
+            steps = new java.util.ArrayList<>(frames.size());
+            for (int i = 0; i < frames.size(); i++) {
+                BinaryRepresentation frame = integrity.validate(frames.get(i)).orThrow();
+                checkHeight(frame, panel);
+                if (frame.columns() > panel.panelColumns()) {
+                    throw new OperationException(OperationError.of(ErrorCode.ANIMATION_FRAME_TOO_WIDE,
+                            "frame", i + 1, "columns", frame.columns(), "max", panel.panelColumns()));
+                }
+                steps.add(frame);
+            }
+        }
+        int hold = imagesPerStep == 0 ? PlaybackComposer.automaticImagesPerStep(panel, steps.size()) : imagesPerStep;
+        long images = (long) steps.size() * hold;
+        if (images > panel.imagesRead()) {
+            throw new OperationException(OperationError.of(ErrorCode.ANIMATION_TOO_LONG,
+                    "images", images, "max", panel.imagesRead()));
+        }
+        return PlaybackComposer.compose(hardware, steps, hold);
+    }
+
+    private static void checkHeight(BinaryRepresentation image, HardwareProfile panel) {
+        if (image.rows() > panel.panelRows()) {
+            throw new OperationException(OperationError.of(ErrorCode.CIRCUIT_TOO_TALL,
+                    "rows", image.rows(), "max", panel.panelRows()));
+        }
+    }
+
+    /** Écrit les fichiers d'une suite d'images (voir {@link #prepare(List, int)}). */
+    public ExportedFiles execute(List<BinaryRepresentation> frames, int imagesPerStep, Path folder, String baseName) {
+        List<Path> files = targets(folder, baseName);
+        HardwareAdaptedOutput content = prepare(frames, imagesPerStep);
+        for (int i = 0; i < files.size(); i++) {
+            writer.write(files.get(i), content.memory(i));
+        }
+        return new ExportedFiles(files, content.profile().bytesPerMemory());
+    }
+
+    /** MSG-12 pour une suite d'images : seulement si TOUTES sont éteintes. */
+    public List<OperationError> warnings(List<BinaryRepresentation> frames) {
+        for (BinaryRepresentation frame : frames) {
+            if (warnings(frame).isEmpty()) {
+                return List.of();
+            }
+        }
+        return List.of(OperationError.of(ErrorCode.PATTERN_ALL_OFF));
     }
 
     /** Les fichiers que l'export écrira dans le dossier : « nom_MÉMOIRE.bin », un par mémoire du montage. */
