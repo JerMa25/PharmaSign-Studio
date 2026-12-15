@@ -1,0 +1,22 @@
+{
+  "format" : "led-matrix-project",
+  "schemaVersion" : 1,
+  "metadata" : {
+    "projectId" : "f05cc596-4a88-4ca3-8372-80cc02f9a414",
+    "projectName" : "motifs_croix",
+    "createdAt" : "2026-12-15T00:46:49.493255379Z",
+    "modifiedAt" : "2026-12-15T00:46:49.493255379Z",
+    "applicationVersion" : "0.1.0"
+  },
+  "matrix" : {
+    "rows" : 8,
+    "columns" : 8
+  },
+  "pattern" : {
+    "patternId" : "35d0f07f-96a0-4838-89f3-7c268c86baee",
+    "name" : "motifs_croix",
+    "origin" : "GRAPHICAL",
+    "sourceText" : null,
+    "cells" : [ "11000000", "01100011", "00110110", "00011100", "00011100", "00110110", "11100011", "10000001" ]
+  }
+}
