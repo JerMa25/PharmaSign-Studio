@@ -615,4 +615,83 @@ class WorkspaceModelTest {
             assertEquals(0, model.hardwareIndex());
         }
     }
+
+    @Nested
+    @DisplayName("Animation")
+    class Animation {
+        @BeforeEach
+        void huitSurHuit() {
+            model.newMatrix(8, 8);
+            model.startStroke(0, 0, Tool.ON);
+        }
+
+        @Test
+        @DisplayName("Ajouter une image : copie de l'image affichée, placée après elle et affichée ; annulable")
+        void ajouter() {
+            model.addFrame();
+            assertEquals(2, model.frameCount());
+            assertEquals(1, model.frameIndex());
+            assertTrue(model.isOn(0, 0), "copie de l'image 1");
+            assertTrue(model.isAnimated());
+            model.startStroke(7, 7, Tool.ON);          // ne modifie que l'image 2
+            model.selectFrame(0);
+            assertFalse(model.isOn(7, 7));
+            model.selectFrame(1);
+            assertTrue(model.isOn(7, 7));
+            model.undo();                              // le trait
+            model.undo();                              // l'ajout
+            assertEquals(1, model.frameCount());
+            assertFalse(model.isAnimated());
+        }
+
+        @Test
+        @DisplayName("Supprimer et déplacer une image ; la dernière image ne se supprime pas")
+        void supprimerDeplacer() {
+            model.addFrame();
+            model.startStroke(1, 1, Tool.ON);          // image 2 : (0,0) et (1,1)
+            model.moveFrame(-1);                       // elle passe en tête
+            assertEquals(0, model.frameIndex());
+            assertTrue(model.frame(0).cellAt(1, 1).isOn());
+            assertFalse(model.frame(1).cellAt(1, 1).isOn());
+            model.removeFrame();
+            assertEquals(1, model.frameCount());
+            assertFalse(model.isOn(1, 1));
+            model.removeFrame();
+            assertEquals(1, model.frameCount());
+        }
+
+        @Test
+        @DisplayName("Changer les dimensions s'applique à toutes les images")
+        void dimensions() {
+            model.addFrame();
+            model.resize(16, 16);
+            for (int i = 0; i < 2; i++) {
+                assertEquals(16, model.frame(i).matrixConfiguration().columns(), "image " + (i + 1));
+                assertTrue(model.frame(i).cellAt(0, 0).isOn());
+            }
+        }
+
+        @Test
+        @DisplayName("Export d'une animation de 2 images en automatique : 2 étapes qui remplissent les 256 images")
+        void export() {
+            model.resize(16, 16);
+            model.addFrame();
+            var out = model.adapted();
+            assertEquals(2, out.steps());
+            assertEquals(256, out.cycleImages());
+            model.setImagesPerStep(5);
+            assertEquals(10, model.adapted().cycleImages());
+            assertEquals(2, model.playbackSteps().size());
+        }
+
+        @Test
+        @DisplayName("Texte plus large que la matrice dans une animation : refus clair, document intact")
+        void texteTropLarge() {
+            model.addFrame();
+            OperationException e = assertThrows(OperationException.class, () -> model.convertText("PHARMACIE"));
+            assertEquals(ErrorCode.ANIMATION_FRAME_TOO_WIDE, e.error().code());
+            assertEquals(2, model.frameCount());
+            assertEquals(8, model.columns());
+        }
+    }
 }

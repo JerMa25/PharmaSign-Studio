@@ -10,6 +10,9 @@ import com.ledmatrix.domain.BinaryRepresentation;
 import com.ledmatrix.domain.CellState;
 import com.ledmatrix.domain.HardwareAdaptedOutput;
 import com.ledmatrix.domain.HardwareProfile;
+import com.ledmatrix.application.validation.OperationException;
+import com.ledmatrix.application.validation.ErrorCode;
+import com.ledmatrix.domain.PlaybackComposer;
 import com.ledmatrix.domain.MatrixConfiguration;
 import com.ledmatrix.domain.Pattern;
 import com.ledmatrix.domain.PatternCategory;
@@ -49,9 +52,12 @@ public final class WorkspaceModel {
     /** Les trois choix du dialogue « Adapter un motif » (SCR-08, maquette 8). */
     public enum Placement { CENTER, TOP_LEFT, RESIZE_MATRIX }
 
-    /** Une entrée d'historique : le motif et la matrice d'alors. */
-    private record Snapshot(Pattern pattern, MatrixConfiguration matrix) {
+    /** Une entrée d'historique : les images, celle affichée, la matrice et la vitesse d'alors. */
+    private record Snapshot(List<Pattern> frames, int frameIndex, MatrixConfiguration matrix, int imagesPerStep) {
     }
+
+    /** Images d'une animation au plus : celles lues par le plus grand montage. */
+    static final int MAX_FRAMES = 256;
 
     static final int HISTORY_LIMIT = 50;
     static final String UNTITLED = "Sans titre";
@@ -64,7 +70,13 @@ public final class WorkspaceModel {
 
     private static final System.Logger LOG = System.getLogger(WorkspaceModel.class.getName());
 
+    /** Image affichée et modifiée ; c'est aussi frames.get(frameIndex) dès que syncFrames() a été appelé. */
     private Pattern pattern;
+    /** Les images de l'animation (une seule hors animation). */
+    private final List<Pattern> frames = new ArrayList<>();
+    private int frameIndex;
+    /** Images du circuit par étape ; 0 = vitesse automatique. */
+    private int imagesPerStep;
     private MatrixConfiguration matrix;
     private Path projectFile;
     private UUID projectId;
@@ -254,6 +266,11 @@ public final class WorkspaceModel {
      */
     public void convertText(String text) {
         Pattern converted = app.convertText().execute(new TextInput(text), matrix());
+        int width = converted.matrixConfiguration().columns();
+        if (frameCount() > 1 && width > matrix().columns()) {   // une animation n'a que des images à la taille du panneau
+            throw new OperationException(OperationError.of(ErrorCode.ANIMATION_FRAME_TOO_WIDE,
+                    "frame", frameIndex + 1, "columns", width, "max", matrix().columns()));
+        }
         modify(() -> pattern = converted);
     }
 
@@ -338,14 +355,54 @@ public final class WorkspaceModel {
     }
 
     private Snapshot snapshot() {
-        return new Snapshot(PatternCopies.copy(requirePattern()), matrix);
+        requirePattern();
+        return new Snapshot(allFrames().stream().map(PatternCopies::copy).toList(), frameIndex, matrix, imagesPerStep);
     }
 
     private void restore(Snapshot s) {
-        pattern = s.pattern();
-        matrix = s.matrix();
+        apply(s);
         dirty = true;
         changed();
+    }
+
+    /** Remet un état photographié (les copies de la photographie, pour qu'elle reste intacte). */
+    private void apply(Snapshot s) {
+        frames.clear();
+        s.frames().forEach(f -> frames.add(PatternCopies.copy(f)));
+        frameIndex = s.frameIndex();
+        pattern = frames.get(frameIndex);
+        matrix = s.matrix();
+        imagesPerStep = s.imagesPerStep();
+        strokeState = null;
+    }
+
+    /** Toutes les images, l'image affichée à sa place. */
+    private List<Pattern> allFrames() {
+        syncFrames();
+        return List.copyOf(frames);
+    }
+
+    /** Range l'image affichée dans la liste (les modifications remplacent parfois l'objet). */
+    private void syncFrames() {
+        if (pattern != null) {
+            if (frames.isEmpty()) {
+                frames.add(pattern);
+                frameIndex = 0;
+            }
+            frames.set(frameIndex, pattern);
+        }
+    }
+
+    /** Après un changement de matrice : les autres images prennent la taille de la matrice (coin haut gauche gardé). */
+    private void fitOtherFrames() {
+        syncFrames();
+        for (int i = 0; i < frames.size(); i++) {
+            Pattern frame = frames.get(i);
+            MatrixConfiguration size = frame.matrixConfiguration();
+            if (i != frameIndex && (size.rows() != matrix.rows() || size.columns() != matrix.columns())) {
+                frames.set(i, PatternCopies.placed(frame, matrix, 0, 0, frame.name(), frame.origin(), frame.sourceText()));
+            }
+        }
     }
 
     /**
@@ -358,9 +415,9 @@ public final class WorkspaceModel {
         Snapshot before = snapshot();
         try {
             change.run();
+            fitOtherFrames();
         } catch (RuntimeException | Error e) {
-            pattern = before.pattern();
-            matrix = before.matrix();
+            apply(before);
             throw e;
         }
         remember(before);
@@ -375,6 +432,123 @@ public final class WorkspaceModel {
             undoStack.removeLast();
         }
         redoStack.clear();
+    }
+
+    // ------------------------------------------------------------------ animation
+
+    /** Nombre d'images (1 hors animation). */
+    public int frameCount() {
+        requirePattern();
+        return Math.max(1, frames.size());
+    }
+
+    /** Position de l'image affichée (0 = première). */
+    public int frameIndex() {
+        requirePattern();
+        return frameIndex;
+    }
+
+    /** Une image de l'animation (vignettes). */
+    public Pattern frame(int index) {
+        requirePattern();
+        return allFrames().get(index);
+    }
+
+    /** Images du circuit par étape ; 0 = automatique. */
+    public int imagesPerStep() {
+        requirePattern();
+        return imagesPerStep;
+    }
+
+    /** Vrai si l'export suit l'animation ou la vitesse choisie, et non le comportement propre du montage. */
+    public boolean isAnimated() {
+        return frameCount() > 1 || imagesPerStep > 0;
+    }
+
+    /** Affiche une autre image pour la modifier (navigation : ni historique ni modification). */
+    public void selectFrame(int index) {
+        requirePattern();
+        syncFrames();
+        Objects.checkIndex(index, frames.size());
+        if (index != frameIndex) {
+            frameIndex = index;
+            pattern = frames.get(index);
+            strokeState = null;
+            changed();
+        }
+    }
+
+    /** Ajoute après l'image affichée une copie de celle-ci, et l'affiche (annulable). */
+    public void addFrame() {
+        requirePattern();
+        if (isBand()) {
+            throw new OperationException(OperationError.of(ErrorCode.ANIMATION_FRAME_TOO_WIDE,
+                    "frame", frameIndex + 1, "columns", columns(), "max", matrix().columns()));
+        }
+        if (frameCount() >= MAX_FRAMES) {
+            throw new OperationException(OperationError.of(ErrorCode.ANIMATION_TOO_LONG,
+                    "images", frameCount() + 1, "max", MAX_FRAMES));
+        }
+        modify(() -> {
+            syncFrames();
+            Pattern copy = PatternCopies.copy(pattern);
+            frames.add(frameIndex + 1, copy);
+            frameIndex++;
+            pattern = copy;
+        });
+    }
+
+    /** Supprime l'image affichée (annulable) ; la dernière image restante ne se supprime pas. */
+    public void removeFrame() {
+        if (frameCount() < 2) {
+            return;
+        }
+        modify(() -> {
+            syncFrames();
+            frames.remove(frameIndex);
+            frameIndex = Math.min(frameIndex, frames.size() - 1);
+            pattern = frames.get(frameIndex);
+        });
+    }
+
+    /** Déplace l'image affichée d'un rang vers la gauche (-1) ou la droite (+1), annulable. */
+    public void moveFrame(int direction) {
+        int target = frameIndex() + Integer.signum(direction);
+        if (direction == 0 || target < 0 || target >= frameCount()) {
+            return;
+        }
+        modify(() -> {
+            syncFrames();
+            java.util.Collections.swap(frames, frameIndex, target);
+            frameIndex = target;
+            pattern = frames.get(frameIndex);
+        });
+    }
+
+    /** Vitesse : images du circuit par étape, 0 pour automatique (annulable). */
+    public void setImagesPerStep(int value) {
+        requirePattern();
+        if (value < 0) {
+            throw new IllegalArgumentException("durée négative");
+        }
+        if (value != imagesPerStep) {
+            modify(() -> imagesPerStep = value);
+        }
+    }
+
+    /**
+     * Ce que montre le panneau, étape par étape, pour l'aperçu animé : les images de l'animation,
+     * les positions du texte qui défile, ou la seule image fixe.
+     */
+    public List<BinaryRepresentation> playbackSteps() {
+        if (frameCount() > 1) {
+            return frameBinaries();
+        }
+        return isBand() ? PlaybackComposer.scrollSteps(binary(), matrix().columns()) : List.of(binary());
+    }
+
+    private List<BinaryRepresentation> frameBinaries() {
+        return allFrames().stream().map(f -> app.generateBinary().execute(f)).toList();
     }
 
     // ------------------------------------------------------------------ changer les dimensions
@@ -436,7 +610,8 @@ public final class WorkspaceModel {
      *         le montage (CIRCUIT_TOO_TALL, CIRCUIT_TOO_LONG)
      */
     public HardwareAdaptedOutput adapted() {
-        return app.exportBinary().prepare(binary());
+        return isAnimated() ? app.exportBinary().prepare(frameBinaries(), imagesPerStep)
+                : app.exportBinary().prepare(binary());
     }
 
     // ------------------------------------------------------------------ fichiers
@@ -468,11 +643,16 @@ public final class WorkspaceModel {
         Objects.requireNonNull(destination);
         String name = baseName(destination);
         Instant now = Instant.now();
-        Pattern named = PatternCopies.renamed(requirePattern(), name);
+        List<Pattern> named = allFrames().stream().map(f -> PatternCopies.renamed(f, name)).toList();
         UUID id = projectId != null ? projectId : UUID.randomUUID();
         Instant created = createdAt != null ? createdAt : now;
-        app.saveProject().execute(new Project(id, name, Project.CURRENT_SCHEMA_VERSION, created, now, named), destination);
-        pattern = named;
+        boolean animated = isAnimated();
+        app.saveProject().execute(new Project(id, name,
+                animated ? Project.ANIMATED_SCHEMA_VERSION : Project.CURRENT_SCHEMA_VERSION,
+                created, now, named, imagesPerStep), destination);
+        frames.clear();
+        frames.addAll(named);
+        pattern = frames.get(frameIndex);
         projectFile = destination;
         projectId = id;
         createdAt = created;
@@ -484,7 +664,7 @@ public final class WorkspaceModel {
     /** Ouvre un .ledproj (OpenProjectUseCase). En cas d'erreur, le document courant est intact. */
     public void open(Path source) {
         Project project = app.openProject().execute(Objects.requireNonNull(source));
-        replaceDocument(project.pattern(), source, project.id(), project.createdAt());
+        replaceDocument(project.frames(), project.imagesPerStep(), source, project.id(), project.createdAt());
         recordRecent(source);
     }
 
@@ -500,7 +680,7 @@ public final class WorkspaceModel {
 
     /** Avertissements avant export (MSG-12 : motif tout éteint). */
     public List<OperationError> exportWarnings() {
-        return app.exportBinary().warnings(binary());
+        return isAnimated() ? app.exportBinary().warnings(frameBinaries()) : app.exportBinary().warnings(binary());
     }
 
     /** Les fichiers qu'écrirait un export (pour demander la confirmation de remplacement). */
@@ -510,7 +690,10 @@ public final class WorkspaceModel {
 
     /** Exporte un fichier par mémoire du montage (ExportBinaryUseCase : contrôles, adaptation, écriture sûre). */
     public ExportedFiles export(Path folder, String baseName) {
-        return app.exportBinary().execute(binary(), Objects.requireNonNull(folder), Objects.requireNonNull(baseName));
+        Objects.requireNonNull(folder);
+        Objects.requireNonNull(baseName);
+        return isAnimated() ? app.exportBinary().execute(frameBinaries(), imagesPerStep, folder, baseName)
+                : app.exportBinary().execute(binary(), folder, baseName);
     }
 
     // ------------------------------------------------------------------ outils internes
@@ -518,6 +701,9 @@ public final class WorkspaceModel {
     /** Ferme le document (retour à l'accueil) : plus de motif, d'historique ni de modification en attente. */
     public void closeDocument() {
         pattern = null;
+        frames.clear();
+        frameIndex = 0;
+        imagesPerStep = 0;
         matrix = null;
         projectFile = null;
         projectId = null;
@@ -531,8 +717,17 @@ public final class WorkspaceModel {
 
     /** Remplace tout le document (nouveau ou ouvert) : la matrice prend la taille du motif. */
     void replaceDocument(Pattern newPattern, Path file, UUID id, Instant created) {
-        pattern = Objects.requireNonNull(newPattern);
-        matrix = newPattern.matrixConfiguration();
+        replaceDocument(List.of(newPattern), 0, file, id, created);
+    }
+
+    /** Remplace tout le document par une animation (projet ouvert) : première image affichée. */
+    void replaceDocument(List<Pattern> newFrames, int speed, Path file, UUID id, Instant created) {
+        frames.clear();
+        frames.addAll(newFrames);
+        frameIndex = 0;
+        imagesPerStep = speed;
+        pattern = Objects.requireNonNull(frames.getFirst());
+        matrix = pattern.matrixConfiguration();
         projectFile = file;
         projectId = id;
         createdAt = created;

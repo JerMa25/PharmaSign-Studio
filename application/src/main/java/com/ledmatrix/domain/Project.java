@@ -10,6 +10,8 @@ import java.util.UUID;
 /** Projet natif du MVP : un seul motif (F-1, « MVP assumption »). */
 public final class Project {
     public static final int CURRENT_SCHEMA_VERSION = 1;
+    /** Schéma d'un projet animé (plusieurs images ou vitesse choisie), complément au SDD. */
+    public static final int ANIMATED_SCHEMA_VERSION = 2;
 
     private final UUID id;
     private final String name;
