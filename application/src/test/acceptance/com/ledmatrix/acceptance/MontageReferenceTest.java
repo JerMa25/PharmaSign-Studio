@@ -21,8 +21,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * TC-50 : nos fichiers U4 / U5 sont identiques, octet par octet, à ceux qui fonctionnent sur le
- * montage de l'équipe. Les fichiers de référence sont dans docs/equipe/equipe_montage (sur le poste
- * du membre 4 seulement, hors dépôt) : sans eux, ce test est ignoré, et les octets recopiés dans
+ * montage de l'équipe. Les fichiers de référence (pharmacie_de_la_gare et film_pharmacie_16, U4 et
+ * U5) sont cherchés comme l'indique {@link #referenceFolder()} : sans eux, ce test est ignoré, et les octets recopiés dans
  * TwoEpromPanelAdapterTest restent vérifiés partout.
  *
  * <p>Le texte de pharmacie_de_la_gare défile d'une colonne par image ; ses 204 premières images
@@ -32,8 +32,21 @@ import org.junit.jupiter.api.Test;
  */
 class MontageReferenceTest {
 
-    private static final Path FOLDER = Path.of("..", "docs", "equipe", "equipe_montage");
+    private static final Path FOLDER = referenceFolder();
     private static final int BAND_COLUMNS = 188;
+
+    /**
+     * Dossier des fichiers de référence : la variable d'environnement MONTAGE_REFERENCE si elle est
+     * posée, sinon le dossier montage/ du dépôt, sinon l'ancien emplacement du poste du membre 4.
+     */
+    private static Path referenceFolder() {
+        String chosen = System.getenv("MONTAGE_REFERENCE");
+        if (chosen != null && !chosen.isBlank()) {
+            return Path.of(chosen);
+        }
+        Path legacy = Path.of("..", "docs", "equipe", "equipe_montage");
+        return Files.isDirectory(legacy) ? legacy : Path.of("..", "montage");
+    }
 
     @Test
     @DisplayName("TC-50 : texte défilant de pharmacie_de_la_gare reproduit à l'identique (204 images, U4 et U5)")
