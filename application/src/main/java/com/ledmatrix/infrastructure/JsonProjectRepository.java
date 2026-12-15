@@ -245,7 +245,7 @@ public final class JsonProjectRepository implements ProjectRepositoryPort {
         }
     }
 
-    // ---------- petites fonctions de lecture stricte ----------
+    // ========== petites fonctions de lecture stricte ==========
 
     private static JsonNode object(JsonNode parent, String field, String name) {
         JsonNode node = parent.get(field);

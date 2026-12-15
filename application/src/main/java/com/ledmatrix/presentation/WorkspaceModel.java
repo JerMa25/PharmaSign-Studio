@@ -92,7 +92,7 @@ public final class WorkspaceModel {
         this.app = Objects.requireNonNull(app);
     }
 
-    // ------------------------------------------------------------------ écouteurs
+    // ================================================================== écouteurs
 
     /** La vue s'abonne ici pour se redessiner après chaque changement. */
     public void addListener(Runnable listener) {
@@ -116,7 +116,7 @@ public final class WorkspaceModel {
         }
     }
 
-    // ------------------------------------------------------------------ étape 1 : matrice
+    // ================================================================== étape 1 : matrice
 
     /** Bornes des dimensions (R-03, provisoires), pour les aides sous les champs. */
     public MatrixLimits limits() {
@@ -171,7 +171,7 @@ public final class WorkspaceModel {
         return countLit(requirePattern(), 0, 0, rows(), columns());
     }
 
-    // ------------------------------------------------------------------ étape 2 : dessin
+    // ================================================================== étape 2 : dessin
 
     /** Début d'un clic ou d'un glissé : une seule entrée d'historique pour tout le glissé. */
     public void startStroke(int row, int column, Tool tool) {
@@ -253,7 +253,7 @@ public final class WorkspaceModel {
         });
     }
 
-    // ------------------------------------------------------------------ texte (C06)
+    // ================================================================== texte (C06)
 
     /** Caractères absents de la police, à surligner (MSG-03) ; n'empêchent pas la conversion. */
     public List<OperationError> textWarnings(String text) {
@@ -274,7 +274,7 @@ public final class WorkspaceModel {
         modify(() -> pattern = converted);
     }
 
-    // ------------------------------------------------------------------ bibliothèque (C04)
+    // ================================================================== bibliothèque (C04)
 
     public List<PatternCategory> libraryCategories() {
         return app.browseLibrary().findCategories();
@@ -330,7 +330,7 @@ public final class WorkspaceModel {
         return new int[] {Math.floorDiv(matrix().rows() - from.rows(), 2), Math.floorDiv(matrix().columns() - from.columns(), 2)};
     }
 
-    // ------------------------------------------------------------------ annuler / rétablir
+    // ================================================================== annuler / rétablir
 
     public boolean canUndo() {
         return !undoStack.isEmpty();
@@ -434,7 +434,7 @@ public final class WorkspaceModel {
         redoStack.clear();
     }
 
-    // ------------------------------------------------------------------ animation
+    // ================================================================== animation
 
     /** Nombre d'images (1 hors animation). */
     public int frameCount() {
@@ -551,7 +551,7 @@ public final class WorkspaceModel {
         return allFrames().stream().map(f -> app.generateBinary().execute(f)).toList();
     }
 
-    // ------------------------------------------------------------------ changer les dimensions
+    // ================================================================== changer les dimensions
 
     /** Nombre de LED allumées qui disparaîtraient (SCR-09 : « 14 LED allumées seront perdues »). */
     public int ledsLostByResize(int newRows, int newColumns) {
@@ -569,7 +569,7 @@ public final class WorkspaceModel {
         });
     }
 
-    // ------------------------------------------------------------------ étape 3 : vérifier
+    // ================================================================== étape 3 : vérifier
 
     /** Les octets LOGIQUES du motif (SDD), calculés par le moteur via GenerateBinaryUseCase (jamais par l'interface). */
     public BinaryRepresentation binary() {
@@ -614,7 +614,7 @@ public final class WorkspaceModel {
                 : app.exportBinary().prepare(binary());
     }
 
-    // ------------------------------------------------------------------ fichiers
+    // ================================================================== fichiers
 
     public boolean isDirty() {
         return dirty;
@@ -696,7 +696,7 @@ public final class WorkspaceModel {
                 : app.exportBinary().execute(binary(), folder, baseName);
     }
 
-    // ------------------------------------------------------------------ outils internes
+    // ================================================================== outils internes
 
     /** Ferme le document (retour à l'accueil) : plus de motif, d'historique ni de modification en attente. */
     public void closeDocument() {

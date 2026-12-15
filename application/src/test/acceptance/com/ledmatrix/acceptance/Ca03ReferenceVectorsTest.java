@@ -29,7 +29,7 @@ class Ca03ReferenceVectorsTest {
         return ReferenceVectors.load();
     }
 
-    // ---------- 1. Les données de référence elles-mêmes sont saines ----------
+    // ========== 1. Les données de référence elles-mêmes sont saines ==========
 
     @Test
     @DisplayName("Les 14 vecteurs sont présents, avec des noms uniques, dont les 2 du SDD recopiés à l'identique")
@@ -54,7 +54,7 @@ class Ca03ReferenceVectorsTest {
                 .validate(new BinaryRepresentation(v.expected(), v.rows(), v.columns(), bytesPerRow)).isValid());
     }
 
-    // ---------- 2. La chaîne Générer (contrôles) avec un faux moteur ----------
+    // ========== 2. La chaîne Générer (contrôles) avec un faux moteur ==========
     // Depuis le 15 déc. (décision de l'utilisatrice), le fichier exporté est celui du montage
     // (U4 / U5, voir MontageReferenceTest) : la convention logique du SDD est l'étape intermédiaire,
     // vérifiée ici à la sortie de GenerateBinaryUseCase.
@@ -69,7 +69,7 @@ class Ca03ReferenceVectorsTest {
         assertArrayEquals(v.expected(), generated.payload());
     }
 
-    // ---------- 3. TC-28 : le vrai moteur (LogicalBinaryEncoderImpl) ----------
+    // ========== 3. TC-28 : le vrai moteur (LogicalBinaryEncoderImpl) ==========
 
     @ParameterizedTest(name = "TC-28 vrai moteur : {0}")
     @MethodSource("vectors")

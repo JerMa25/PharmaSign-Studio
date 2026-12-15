@@ -21,7 +21,7 @@ Toutes les commandes se lancent depuis ce dossier `application/`.
 ## Organisation (SDD § 7.2)
 
 | Paquet | Contenu |
-| --- | --- |
+| - | - |
 | `com.ledmatrix.domain` | Modèle (F-1), convention d'encodage, moteur binaire `LogicalBinaryEncoderImpl`, adaptation au montage (`HardwareAdapter` : `SingleEpromPanelAdapter`, actif, 1 EPROM U7 ; `TwoEpromPanelAdapter`, 2 EPROM U4 et U5), services de matrice et de motif, convertisseur de texte |
 | `com.ledmatrix.application` | Les 9 cas d'utilisation (F-2), les ports, la validation et les messages (C12), les projets récents |
 | `com.ledmatrix.infrastructure` | `.ledproj` (Jackson 3), `.bin` (écriture sûre), police 5 × 7, bibliothèque de 30 motifs, préférences |

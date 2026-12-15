@@ -158,7 +158,7 @@ class ErrorReporterTest {
         assertEquals(messages.unexpected(), shown.get(0).message());
     }
 
-    // ------------------------------------------------------------------ doublures
+    // ================================================================== doublures
 
     static final class FakeLogger implements System.Logger {
         private final List<Logged> lines;

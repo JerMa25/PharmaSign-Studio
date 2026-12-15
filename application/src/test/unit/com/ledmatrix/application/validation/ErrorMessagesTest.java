@@ -55,7 +55,7 @@ class ErrorMessagesTest {
         assertTrue(ErrorCode.DISK_FULL.isBlocking());
     }
 
-    // ---------- Messages ajoutés par la mise à jour de l'UXD du 14 déc. 2026 (MSG-14 à MSG-19) ----------
+    // ========== Messages ajoutés par la mise à jour de l'UXD du 14 déc. 2026 (MSG-14 à MSG-19) ==========
 
     /** Espace insécable, exigée avant « : ; ! ? » par l'UXD § 12. */
     private static final String NBSP = "\u00A0";
@@ -96,7 +96,7 @@ class ErrorMessagesTest {
                 messages.message(OperationError.of(code)));
     }
 
-    // ---------- Montage de l'équipe (export U4 / U5, 15 déc.) : messages PROPOSÉS, sans numéro UXD ----------
+    // ========== Montage de l'équipe (export U4 / U5, 15 déc.) : messages PROPOSÉS, sans numéro UXD ==========
 
     @Test
     @DisplayName("TC-51 : motif trop haut pour le montage, avec la hauteur du motif et celle du panneau")

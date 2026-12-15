@@ -93,7 +93,7 @@ public final class LedMatrixApp extends Application {
         Runnable showHome = () -> {
             home[0].refresh();
             scene.setRoot(home[0]);
-            stage.setTitle("Générateur de motifs LED — Accueil");
+            stage.setTitle("Générateur de motifs LED · Accueil");
         };
         MainView view = new MainView(stage, model,
                 folder -> openFolder(stage, folder), showHome, reporter, preferences);

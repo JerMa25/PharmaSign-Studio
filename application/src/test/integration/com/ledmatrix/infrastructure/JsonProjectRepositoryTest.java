@@ -57,7 +57,7 @@ class JsonProjectRepositoryTest {
 
     private final JsonProjectRepository repository = new JsonProjectRepository("0.1.0-test", MatrixLimits.PROVISIONAL);
 
-    // ---------- aller-retour ----------
+    // ========== aller-retour ==========
 
     @Test
     @DisplayName("TC-18 : enregistrer puis rouvrir la croix 8 x 8 redonne exactement le même projet")
@@ -84,12 +84,12 @@ class JsonProjectRepositoryTest {
     void accentsEtEuro() throws IOException {
         Instant t = Instant.parse("2026-12-14T08:00:00Z");
         Pattern p = new Pattern(UUID.randomUUID(), "Été à 5 €", PatternOrigin.TEXT, new MatrixConfiguration(7, 12), "Noël 5 € °");
-        Project original = new Project(UUID.randomUUID(), "Fête de Noël — 2026", 1, t, t, p);
+        Project original = new Project(UUID.randomUUID(), "Fête de Noël, 2026", 1, t, t, p);
         Path file = dir.resolve("fete.ledproj");
         repository.save(original, file);
         Project reread = repository.load(file);
 
-        assertEquals("Fête de Noël — 2026", reread.name());
+        assertEquals("Fête de Noël, 2026", reread.name());
         assertEquals("Été à 5 €", reread.pattern().name());
         assertEquals("Noël 5 € °", reread.pattern().sourceText());
         assertEquals(PatternOrigin.TEXT, reread.pattern().origin());
@@ -144,7 +144,7 @@ class JsonProjectRepositoryTest {
         assertNull(p.pattern().sourceText());
     }
 
-    // ---------- fichiers absents, corrompus, futurs ----------
+    // ========== fichiers absents, corrompus, futurs ==========
 
     @Test
     @DisplayName("TC-21 : ouvrir un fichier absent → FILE_NOT_FOUND (MSG-09), avec son nom")
@@ -247,7 +247,7 @@ class JsonProjectRepositoryTest {
         assertEquals("Nom du projet", repository.load(write("extras.ledproj", withExtras)).name());
     }
 
-    // ---------- écriture ----------
+    // ========== écriture ==========
 
     @Test
     @DisplayName("TC-25 : enregistrer dans un dossier inexistant → WRITE_FAILED (MSG-06)")
@@ -279,7 +279,7 @@ class JsonProjectRepositoryTest {
         }
     }
 
-    // ---------- outils ----------
+    // ========== outils ==========
 
     @Test
     @DisplayName("Projet animé : schéma 2, les 3 images et la vitesse reviennent à l'identique")

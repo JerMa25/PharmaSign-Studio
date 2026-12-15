@@ -1,6 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <!-- Icône du générateur de motifs LED : croix de pharmacie sur une matrice de 7 x 7 LED.
-       Vert de Proteus (MATRIX-8X8-GREEN) : #18F400 allumée, #0E5B00 éteinte ; fond #111827 (aperçu LED). -->
+  <desc>Icône du générateur de motifs LED : croix de pharmacie sur une matrice de 7 x 7 LED. Vert de Proteus (MATRIX-8X8-GREEN) : #18F400 allumée, #0E5B00 éteinte ; fond #111827 (aperçu LED).</desc>
   <title>Générateur de motifs LED</title>
   <rect width="64" height="64" fill="#111827"/>
   <rect x="1" y="1" width="62" height="62" fill="none" stroke="#374151" stroke-width="2"/>
