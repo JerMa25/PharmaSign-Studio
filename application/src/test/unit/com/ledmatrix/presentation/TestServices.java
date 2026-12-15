@@ -12,6 +12,7 @@ import com.ledmatrix.application.usecase.RecentProjectsUseCase;
 import com.ledmatrix.application.usecase.ConfigureMatrixUseCase;
 import com.ledmatrix.application.usecase.CreateOrEditPatternUseCase;
 import com.ledmatrix.application.usecase.ExportBinaryUseCase;
+import com.ledmatrix.domain.HardwareAdapter;
 import com.ledmatrix.domain.TwoEpromPanelAdapter;
 import com.ledmatrix.application.usecase.GenerateBinaryUseCase;
 import com.ledmatrix.application.usecase.OpenProjectUseCase;
@@ -157,13 +158,18 @@ final class TestServices {
     }
 
     ApplicationServices services() {
+        return services(List.of(new TwoEpromPanelAdapter()));
+    }
+
+    /** Mêmes doublures, avec les montages proposés à l'export (le premier est choisi au départ). */
+    ApplicationServices services(List<HardwareAdapter> montages) {
         return new ApplicationServices(
                 new ConfigureMatrixUseCase(matrixService, new DimensionValidator(MatrixLimits.PROVISIONAL)),
                 new CreateOrEditPatternUseCase(patternService),
                 new GenerateBinaryUseCase(encoder),
                 new SaveProjectUseCase(repository),
                 new OpenProjectUseCase(repository),
-                new ExportBinaryUseCase(writer, new TwoEpromPanelAdapter()),
+                new ExportBinaryUseCase(writer, montages),
                 new ConvertTextToPatternUseCase(new TextPatternConverterImpl(FONT), FONT, MatrixLimits.PROVISIONAL),
                 new BrowsePatternLibraryUseCase(catalog),
                 new LoadPatternUseCase(catalog),

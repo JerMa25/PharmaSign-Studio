@@ -380,6 +380,28 @@ public final class WorkspaceModel {
         return app.exportBinary().profile();
     }
 
+    /** Les montages proposés à l'export, dans l'ordre d'affichage. */
+    public List<HardwareProfile> hardwareChoices() {
+        return app.exportBinary().profiles();
+    }
+
+    /** Position du montage choisi dans {@link #hardwareChoices()}. */
+    public int hardwareIndex() {
+        return app.exportBinary().selectedIndex();
+    }
+
+    /**
+     * Change de montage : les octets affichés et les fichiers exportés suivent, le motif ne change pas
+     * (le document n'est donc pas marqué comme modifié). Les vues sont prévenues.
+     */
+    public void selectHardware(int index) {
+        if (index == hardwareIndex()) {
+            return;
+        }
+        app.exportBinary().select(index);
+        changed();
+    }
+
     /**
      * Les octets des mémoires du montage, tels qu'ils seront exportés.
      *

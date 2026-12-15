@@ -71,6 +71,7 @@ public final class LedMatrixApp extends Application {
         Thread.currentThread().setUncaughtExceptionHandler((thread, error) -> reporter.report(error));
 
         WorkspaceModel model = new WorkspaceModel(assembly.get());
+        LocalPreferences preferences = LocalPreferences.forUser();
         Scene scene = new Scene(new javafx.scene.layout.Pane(), 1366, 860);
         var css = getClass().getResource("theme.css");
         if (css != null) {
@@ -88,7 +89,7 @@ public final class LedMatrixApp extends Application {
             stage.setTitle("Générateur de motifs LED — Accueil");
         };
         MainView view = new MainView(stage, model,
-                folder -> openFolder(stage, folder), showHome, reporter);
+                folder -> openFolder(stage, folder), showHome, reporter, preferences);
         Runnable showMain = () -> {
             scene.setRoot(view.root());
             view.refresh();

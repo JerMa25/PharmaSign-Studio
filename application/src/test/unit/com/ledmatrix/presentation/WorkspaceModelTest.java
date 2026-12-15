@@ -565,4 +565,38 @@ class WorkspaceModelTest {
             assertTrue(model.projectFile().isEmpty());
         }
     }
+
+    @Nested
+    @DisplayName("Choix du montage")
+    class Montage {
+        @Test
+        @DisplayName("Changer de montage change les mémoires et prévient les vues, sans modifier le document")
+        void changerDeMontage() {
+            WorkspaceModel two = new WorkspaceModel(fakes.services(java.util.List.of(
+                    new com.ledmatrix.domain.SingleEpromPanelAdapter(), new com.ledmatrix.domain.TwoEpromPanelAdapter())));
+            two.newMatrix(3, 5);
+            AtomicInteger calls = new AtomicInteger();
+            two.addListener(calls::incrementAndGet);
+            assertEquals(0, two.hardwareIndex());
+            assertEquals("U7", HardwareTexts.names(two.hardware()));
+            assertEquals(1, two.adapted().profile().memories().size());
+
+            two.selectHardware(1);
+            assertEquals(1, two.hardwareIndex());
+            assertEquals("U4, U5", HardwareTexts.names(two.hardware()));
+            assertEquals(2, two.adapted().profile().memories().size());
+            assertEquals(1, calls.get());
+            assertFalse(two.isDirty());
+
+            two.selectHardware(1);   // même montage : rien à redessiner
+            assertEquals(1, calls.get());
+        }
+
+        @Test
+        @DisplayName("Un seul montage proposé : la liste n'en contient qu'un")
+        void unSeulMontage() {
+            assertEquals(1, model.hardwareChoices().size());
+            assertEquals(0, model.hardwareIndex());
+        }
+    }
 }

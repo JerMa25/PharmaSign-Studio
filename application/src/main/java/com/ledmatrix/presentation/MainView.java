@@ -4,6 +4,7 @@ import com.ledmatrix.application.validation.Dimensions;
 import com.ledmatrix.application.validation.OperationException;
 import com.ledmatrix.domain.HardwareAdaptedOutput;
 import com.ledmatrix.domain.HardwareMemory;
+import com.ledmatrix.domain.HardwareProfile;
 import com.ledmatrix.presentation.WorkspaceModel.Tool;
 import java.io.File;
 import java.nio.file.Files;
@@ -16,6 +17,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuBar;
@@ -68,6 +70,10 @@ final class MainView {
     private final Label imageInfo = new Label();
     private final Label tableMessage = new Label();
     private HardwareAdaptedOutput shownOutput;
+    private final ComboBox<String> montageChoice = new ComboBox<>();
+    private MenuItem exportItem;
+    private int shownHardware = -1;
+    private final LocalPreferences preferences;
     private final Label statusMatrix = new Label();
     private final Label statusLit = new Label();
     private final Label statusPosition = new Label();
@@ -96,10 +102,19 @@ final class MainView {
     /** Vrai quand l'utilisateur a choisi une ligne du tableau (étape 3 cochée). */
     private boolean verified;
 
-    MainView(Stage stage, WorkspaceModel model, Consumer<Path> openFolder, Runnable showHome, ErrorReporter errors) {
+    MainView(Stage stage, WorkspaceModel model, Consumer<Path> openFolder, Runnable showHome, ErrorReporter errors,
+             LocalPreferences preferences) {
         this.errors = errors;
         this.stage = stage;
         this.model = model;
+        this.preferences = preferences;
+        // Montage choisi lors de la dernière session (UXD D-19), s'il est toujours proposé.
+        preferences.montage().ifPresent(name -> {
+            int index = model.hardwareChoices().stream().map(HardwareProfile::name).toList().indexOf(name);
+            if (index >= 0) {
+                model.selectHardware(index);
+            }
+        });
         this.openFolder = openFolder;
         this.showHome = showHome;
         root.setTop(new VBox(menus(), toolbar()));
@@ -171,7 +186,7 @@ final class MainView {
                 item("Ouvrir un projet…", "Shortcut+O", this::openProject),
                 item("Enregistrer", "Shortcut+S", this::save),
                 item("Enregistrer sous…", "Shortcut+Shift+S", this::saveAs),
-                item("Exporter pour le montage (" + HardwareTexts.names(model.hardware()) + ")…", "Shortcut+E", this::export),
+                exportItem = item(exportLabel(), "Shortcut+E", this::export),
                 new javafx.scene.control.SeparatorMenuItem(),
                 item("Retour à l'accueil", null, () -> {
                     if (confirmDiscard()) {
@@ -198,6 +213,10 @@ final class MainView {
         Menu help = new Menu("Aide");
         help.getItems().add(item("Raccourcis clavier", "F1", this::shortcuts));
         return new MenuBar(file, edit, matrix, view, help);
+    }
+
+    private String exportLabel() {
+        return "Exporter pour le montage (" + HardwareTexts.names(model.hardware()) + ")…";
     }
 
     private MenuItem item(String text, String accelerator, Runnable action) {
@@ -383,17 +402,7 @@ final class MainView {
         Label binaryTitle = new Label("Données binaires");
         binaryTitle.getStyleClass().add("titre-panneau");
         binarySize.getStyleClass().add("binaire");
-        // Une colonne par mémoire du montage : leur nombre et leurs titres viennent du profil.
-        List<TableColumn<BinaryRow, String>> columns = new java.util.ArrayList<>();
-        columns.add(column("Adresse", BinaryRow::address, 70));
-        List<HardwareMemory> memories = model.hardware().memories();
-        for (int i = 0; i < memories.size(); i++) {
-            int index = i;
-            HardwareMemory memory = memories.get(i);
-            columns.add(column(memory.name() + " (" + memory.leds() + ")", row -> row.bytes().get(index), 122));
-        }
-        columns.add(column("LED", BinaryRow::leds, 130));
-        table.getColumns().setAll(columns);
+        rebuildColumns();
         table.getStyleClass().add("binaire");
         // Pas de colonnes rétrécies : le tableau défile plutôt que de tronquer les octets.
         table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
@@ -427,10 +436,58 @@ final class MainView {
         Button export = button("Exporter pour le montage", this::export);
         export.getStyleClass().add("primaire");
         export.setMaxWidth(Double.MAX_VALUE);
-        VBox box = new VBox(8, header(previewTitle, previewCount), previewBox, header(binaryTitle, binarySize), imageBar, table, export);
+        VBox box = new VBox(8, header(previewTitle, previewCount), previewBox, header(binaryTitle, binarySize),
+                montageBar(), imageBar, table, export);
         box.setPadding(new Insets(12));
         right = box;
         return box;
+    }
+
+    /**
+     * Choix du montage pour lequel on exporte (U7 seule, ou U4 et U5). Caché s'il n'y en a qu'un.
+     * Le choix est gardé pour la prochaine session (UXD D-19).
+     */
+    private HBox montageBar() {
+        Label label = new Label("Montage");
+        label.setMinWidth(Region.USE_PREF_SIZE);
+        label.setLabelFor(montageChoice);
+        List<HardwareProfile> choices = model.hardwareChoices();
+        montageChoice.getItems().setAll(choices.stream().map(HardwareProfile::name).toList());
+        montageChoice.getSelectionModel().select(model.hardwareIndex());
+        montageChoice.setMaxWidth(Double.MAX_VALUE);
+        montageChoice.setAccessibleText("Montage pour lequel exporter");
+        montageChoice.setTooltip(new javafx.scene.control.Tooltip("Le montage dont vous programmerez les EPROM. "
+                + "Changer de montage change les octets et les fichiers exportés, jamais le motif."));
+        montageChoice.getSelectionModel().selectedIndexProperty().addListener((o, a, i) -> {
+            int index = i.intValue();
+            if (index >= 0 && index != model.hardwareIndex()) {
+                guarded(() -> {
+                    model.selectHardware(index);
+                    preferences.montage(choices.get(index).name());
+                });
+            }
+        });
+        HBox bar = new HBox(8, label, montageChoice);
+        HBox.setHgrow(montageChoice, Priority.ALWAYS);
+        bar.setAlignment(Pos.CENTER_LEFT);
+        bar.setVisible(choices.size() > 1);
+        bar.setManaged(choices.size() > 1);
+        return bar;
+    }
+
+    /** Une colonne par mémoire du montage choisi : leur nombre et leurs titres viennent du profil. */
+    private void rebuildColumns() {
+        List<TableColumn<BinaryRow, String>> columns = new java.util.ArrayList<>();
+        columns.add(column("Adresse", BinaryRow::address, 70));
+        List<HardwareMemory> memories = model.hardware().memories();
+        for (int i = 0; i < memories.size(); i++) {
+            int index = i;
+            HardwareMemory memory = memories.get(i);
+            columns.add(column(memory.name() + " (" + memory.leds() + ")", row -> row.bytes().get(index), 122));
+        }
+        columns.add(column("LED", BinaryRow::leds, 130));
+        table.getColumns().setAll(columns);
+        shownHardware = model.hardwareIndex();
     }
 
     private HBox header(Label title, Label info) {
@@ -492,6 +549,12 @@ final class MainView {
             cursorRow = cursorCol = -1;
         }
         boolean resized = model.rows() != shownRows || model.columns() != shownColumns;
+        if (model.hardwareIndex() != shownHardware) {   // autre montage : autres mémoires, donc autres colonnes
+            table.getItems().clear();
+            rebuildColumns();
+            exportItem.setText(exportLabel());
+            montageChoice.getSelectionModel().select(shownHardware);
+        }
         refreshGrid();
         preview.drawLeds(MatrixCanvas.Grid.of(model), model.columns() > 32 ? 5 : 10, model.isBand() ? model.matrix().columns() : 0);
 

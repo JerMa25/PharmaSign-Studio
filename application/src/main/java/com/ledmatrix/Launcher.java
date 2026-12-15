@@ -17,6 +17,7 @@ import com.ledmatrix.domain.MatrixConfigurationServiceImpl;
 import com.ledmatrix.domain.PatternServiceImpl;
 import com.ledmatrix.domain.TextPatternConverterImpl;
 import com.ledmatrix.domain.SingleEpromPanelAdapter;
+import com.ledmatrix.domain.TwoEpromPanelAdapter;
 import com.ledmatrix.infrastructure.BuiltInPatternCatalog;
 import com.ledmatrix.infrastructure.DiagnosticLog;
 import com.ledmatrix.infrastructure.JsonProjectRepository;
@@ -56,7 +57,9 @@ public final class Launcher {
                 new GenerateBinaryUseCase(new LogicalBinaryEncoderImpl()),
                 new SaveProjectUseCase(repository),
                 new OpenProjectUseCase(repository),
-                new ExportBinaryUseCase(new LocalBinaryFileWriter(), new SingleEpromPanelAdapter()),   // le montage (équipe, U4 + U5 : TwoEpromPanelAdapter)
+                // Montages proposés à l'export ; le premier est choisi au départ. L'interface permet d'en changer.
+                new ExportBinaryUseCase(new LocalBinaryFileWriter(),
+                        java.util.List.of(new SingleEpromPanelAdapter(), new TwoEpromPanelAdapter())),
                 new ConvertTextToPatternUseCase(new TextPatternConverterImpl(font), font, limits),
                 new BrowsePatternLibraryUseCase(library),
                 new LoadPatternUseCase(library),

@@ -21,6 +21,11 @@ import java.util.Objects;
  * du montage. Le montage est reçu par le constructeur (HardwareAdapter, composant C14 du SDD) :
  * cette classe ne sait pas lequel c'est. La représentation logique du SDD reste l'étape intermédiaire.</p>
  *
+ * <p>Plusieurs montages peuvent être proposés (par exemple une EPROM U7, ou deux EPROM U4 et U5) :
+ * l'interface en choisit un avec {@link #select(int)}, le premier de la liste par défaut. Le choix
+ * ne change que les octets et les fichiers produits, jamais le motif. Classe utilisée depuis le seul
+ * fil de l'interface : elle n'est pas faite pour des appels simultanés.</p>
+ *
  * <p>Ordre : contrôle d'intégrité du binaire logique (R-11), contrôle des limites du montage
  * (messages pour l'utilisateur), adaptation, puis écriture sûre de chaque fichier. Si une étape échoue
  * avant l'écriture, rien n'est écrit. La confirmation d'écrasement est faite avant, par l'interface.</p>
@@ -28,17 +33,52 @@ import java.util.Objects;
 public final class ExportBinaryUseCase {
 
     private final BinaryFileWriterPort writer;
-    private final HardwareAdapter hardware;
+    private final List<HardwareAdapter> montages;
     private final BinaryIntegrityValidator integrity = new BinaryIntegrityValidator();
+    private HardwareAdapter hardware;
 
     public ExportBinaryUseCase(BinaryFileWriterPort writer, HardwareAdapter hardware) {
+        this(writer, List.of(hardware));
+    }
+
+    /**
+     * @param montages les montages proposés, dans l'ordre d'affichage ; le premier est choisi au départ
+     * @throws IllegalArgumentException si la liste est vide ou si deux montages portent le même nom
+     */
+    public ExportBinaryUseCase(BinaryFileWriterPort writer, List<HardwareAdapter> montages) {
         this.writer = Objects.requireNonNull(writer);
-        this.hardware = Objects.requireNonNull(hardware);
+        this.montages = List.copyOf(montages);
+        if (this.montages.isEmpty()) {
+            throw new IllegalArgumentException("il faut au moins un montage");
+        }
+        if (this.montages.stream().map(m -> m.profile().name()).distinct().count() != this.montages.size()) {
+            throw new IllegalArgumentException("deux montages portent le même nom");
+        }
+        this.hardware = this.montages.getFirst();
     }
 
     /** Le montage pour lequel on exporte (dimensions, mémoires, libellés pour l'interface). */
     public HardwareProfile profile() {
         return hardware.profile();
+    }
+
+    /** Les montages proposés, dans l'ordre donné au constructeur. */
+    public List<HardwareProfile> profiles() {
+        return montages.stream().map(HardwareAdapter::profile).toList();
+    }
+
+    /** Position du montage choisi dans {@link #profiles()}. */
+    public int selectedIndex() {
+        return montages.indexOf(hardware);
+    }
+
+    /**
+     * Choisit le montage pour lequel on prépare et exporte.
+     *
+     * @throws IndexOutOfBoundsException si l'indice ne désigne aucun montage proposé
+     */
+    public void select(int index) {
+        hardware = montages.get(Objects.checkIndex(index, montages.size()));
     }
 
     /**

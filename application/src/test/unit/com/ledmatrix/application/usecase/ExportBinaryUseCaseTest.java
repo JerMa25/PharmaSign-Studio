@@ -12,6 +12,7 @@ import com.ledmatrix.application.validation.OperationException;
 import com.ledmatrix.domain.BinaryRepresentation;
 import com.ledmatrix.domain.HardwareAdaptedOutput;
 import com.ledmatrix.domain.OtherPanelAdapter;
+import com.ledmatrix.domain.SingleEpromPanelAdapter;
 import com.ledmatrix.domain.TwoEpromPanelAdapter;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -188,5 +189,39 @@ class ExportBinaryUseCaseTest {
         assertEquals(ErrorCode.CIRCUIT_TOO_LONG, longer.code());
         assertEquals(32, longer.error().detail("max"));
         assertTrue(writer.written.isEmpty());
+    }
+
+    @Test
+    @DisplayName("Plusieurs montages : le premier est choisi au départ, select() change les fichiers produits")
+    void choixDuMontage() {
+        ExportBinaryUseCase both = new ExportBinaryUseCase(writer,
+                List.of(new SingleEpromPanelAdapter(), new TwoEpromPanelAdapter()));
+        assertEquals(2, both.profiles().size());
+        assertEquals(0, both.selectedIndex());
+        assertEquals(List.of(FOLDER.resolve("croix_U7.bin")), both.execute(sdd(), FOLDER, "croix").paths());
+
+        both.select(1);
+        assertEquals(1, both.selectedIndex());
+        assertEquals(both.profiles().get(1), both.profile());
+        assertEquals(List.of(FOLDER.resolve("croix_U4.bin"), FOLDER.resolve("croix_U5.bin")),
+                both.execute(sdd(), FOLDER, "croix").paths());
+    }
+
+    @Test
+    @DisplayName("Montage inexistant refusé, le montage choisi ne change pas")
+    void indiceHorsListe() {
+        ExportBinaryUseCase both = new ExportBinaryUseCase(writer,
+                List.of(new SingleEpromPanelAdapter(), new TwoEpromPanelAdapter()));
+        assertThrows(IndexOutOfBoundsException.class, () -> both.select(2));
+        assertThrows(IndexOutOfBoundsException.class, () -> both.select(-1));
+        assertEquals(0, both.selectedIndex());
+    }
+
+    @Test
+    @DisplayName("Liste de montages vide, ou deux montages de même nom : refus à la construction")
+    void listeIncoherente() {
+        assertThrows(IllegalArgumentException.class, () -> new ExportBinaryUseCase(writer, List.of()));
+        assertThrows(IllegalArgumentException.class, () -> new ExportBinaryUseCase(writer,
+                List.of(new TwoEpromPanelAdapter(), new TwoEpromPanelAdapter())));
     }
 }
