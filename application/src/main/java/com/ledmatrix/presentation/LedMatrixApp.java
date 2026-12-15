@@ -4,10 +4,12 @@ import java.time.Clock;
 import java.util.Objects;
 import java.util.function.Supplier;
 import javafx.application.Application;
+import javafx.application.ColorScheme;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 
 /**
  * L'application JavaFX. Elle reçoit de quoi construire les services (injection) : elle ne sait pas
@@ -72,6 +74,7 @@ public final class LedMatrixApp extends Application {
 
         WorkspaceModel model = new WorkspaceModel(assembly.get());
         LocalPreferences preferences = LocalPreferences.forUser();
+        Appearance.tint(preferences.ledTint());
         Scene scene = new Scene(new javafx.scene.layout.Pane(), 1366, 860);
         var css = getClass().getResource("theme.css");
         if (css != null) {
@@ -79,6 +82,7 @@ public final class LedMatrixApp extends Application {
         } else {
             LOG.log(System.Logger.Level.WARNING, "theme.css introuvable : interface sans mise en forme");
         }
+        followColorScheme(scene);
         stage.setMinWidth(1024);   // D-07 : fenêtre d'au moins 1024 × 640
         stage.setMinHeight(640);
 
@@ -107,6 +111,38 @@ public final class LedMatrixApp extends Application {
         });
         showHome.run();   // SCR-01 au lancement
         stage.show();
+    }
+
+    /**
+     * Thème clair ou sombre (UXD A11Y-12, D-21) : il suit le réglage du système, sans réglage propre.
+     * La feuille de style le suit seule (bloc @media de theme.css) ; les Canvas suivent {@link Appearance}.
+     * Pour essayer un thème sans changer le système, la variable d'environnement LEDMATRIX_THEME
+     * (« clair » ou « sombre ») l'impose à toutes les fenêtres, dialogues compris.
+     */
+    private static void followColorScheme(Scene scene) {
+        String forced = System.getenv("LEDMATRIX_THEME");
+        ColorScheme imposed = "sombre".equalsIgnoreCase(forced) ? ColorScheme.DARK
+                : "clair".equalsIgnoreCase(forced) ? ColorScheme.LIGHT : null;
+        if (imposed != null) {
+            javafx.collections.ListChangeListener<Window> impose = change -> {
+                while (change.next()) {
+                    for (Window window : change.getAddedSubList()) {
+                        window.sceneProperty().subscribe(s -> {
+                            if (s != null) {
+                                s.getPreferences().setColorScheme(imposed);
+                            }
+                        });
+                    }
+                }
+            };
+            Window.getWindows().addListener(impose);
+            scene.getPreferences().setColorScheme(imposed);
+        }
+        // Abonnements par valeur (et non par invalidation) : chaque changement est vu, même sans lecture entre deux.
+        java.util.function.Consumer<ColorScheme> update =
+                ignored -> Appearance.dark(scene.getPreferences().getColorScheme() == ColorScheme.DARK);
+        scene.getPreferences().colorSchemeProperty().subscribe(update);
+        Platform.getPreferences().colorSchemeProperty().subscribe(update);
     }
 
     /** « Ouvrir le dossier » (maquette 10) ; si le système refuse, on indique où se trouve le fichier. */

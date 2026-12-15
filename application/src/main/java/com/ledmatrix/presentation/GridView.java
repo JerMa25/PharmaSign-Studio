@@ -1,13 +1,14 @@
 package com.ledmatrix.presentation;
 
 import java.util.function.BiConsumer;
+import javafx.beans.value.ChangeListener;
+import javafx.beans.value.WeakChangeListener;
 import javafx.geometry.Orientation;
 import javafx.geometry.VPos;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.layout.Region;
-import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.TextAlignment;
 
@@ -23,14 +24,6 @@ final class GridView extends Region {
 
     static final int HEADER = 28;
 
-    private static final Color BACKGROUND = Color.web("#F3F4F6");
-    private static final Color CELL_ON = Color.web("#1E3A5F");
-    private static final Color CELL_OFF = Color.WHITE;
-    private static final Color CELL_BORDER = Color.web("#6B7280");
-    private static final Color HEADER_TEXT = Color.web("#4B5563");
-    private static final Color AMBER = Color.web("#F59E0B");
-    private static final Color SLATE = Color.web("#111827");
-
     private final Canvas canvas = new Canvas();
     private final ScrollBar hbar = new ScrollBar();
     private final ScrollBar vbar = new ScrollBar();
@@ -43,11 +36,14 @@ final class GridView extends Region {
     private int frameColumns;
     private BiConsumer<int[], Boolean> onCell = (at, first) -> { };
     private java.util.function.IntConsumer onZoom = direction -> { };
+    /** Redessine quand le thème du système ou la teinte change (écouteur faible : aucune fuite). */
+    private final ChangeListener<Palette> paletteListener = (o, a, b) -> redraw();
 
     GridView() {
         vbar.setOrientation(Orientation.VERTICAL);
         hbar.setOrientation(Orientation.HORIZONTAL);
         getChildren().addAll(canvas, hbar, vbar);
+        Appearance.paletteProperty().addListener(new WeakChangeListener<>(paletteListener));
         hbar.valueProperty().addListener(o -> redraw());
         vbar.valueProperty().addListener(o -> redraw());
         setFocusTraversable(true);
@@ -192,7 +188,8 @@ final class GridView extends Region {
         double w = canvas.getWidth(), h = canvas.getHeight();
         double sx = hbar.getValue(), sy = vbar.getValue();
         int cell = geometry.cell();
-        g.setFill(BACKGROUND);
+        Palette colors = Appearance.palette();
+        g.setFill(colors.gridBackground());
         g.fillRect(0, 0, w, h);
         int c0 = geometry.firstVisibleColumn(sx), c1 = geometry.lastVisibleColumn(sx, w);
         int r0 = geometry.firstVisibleRow(sy), r1 = geometry.lastVisibleRow(sy, h);
@@ -202,7 +199,7 @@ final class GridView extends Region {
         g.rect(HEADER, HEADER, w - HEADER, h - HEADER);
         g.clip();
         g.setLineWidth(1);
-        g.setStroke(CELL_BORDER);
+        g.setStroke(colors.cellBorder());
         boolean writeOnes = cell >= 20;
         if (writeOnes) {
             g.setFont(Font.font(cell * 0.45));
@@ -214,49 +211,50 @@ final class GridView extends Region {
             for (int c = c0; c <= c1; c++) {
                 double x = HEADER + (double) c * cell - sx;
                 boolean on = grid.isOn(r, c);
-                g.setFill(on ? CELL_ON : CELL_OFF);
+                g.setFill(on ? colors.cellOn() : colors.cellOff());
                 g.fillRect(x + 1, y + 1, cell - 2, cell - 2);
                 if (cell >= 6) {
                     g.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3);
                 }
                 if (on && writeOnes) {   // le « 1 » écrit dans la case (maquette 3) : pas seulement la couleur
-                    g.setFill(Color.WHITE);
+                    g.setFill(colors.cellOnText());
                     g.fillText("1", x + cell / 2.0, y + cell / 2.0);
                 }
             }
         }
         if (frameColumns > 0 && frameColumns < geometry.columns()) {   // bande de texte : partie visible de la matrice (D-02)
-            g.setStroke(AMBER);
+            g.setStroke(colors.focusOuter());
             g.setLineWidth(3);
             g.setLineDashes(8, 4);
             g.strokeRect(HEADER + 1.5 - sx, HEADER + 1.5 - sy, (double) frameColumns * cell - 3, (double) geometry.rows() * cell - 3);
             g.setLineDashes();
         }
         if (highlightedRow >= 0 && highlightedRow < geometry.rows()) {   // ligne choisie dans le tableau binaire (maquette 7)
-            g.setStroke(CELL_ON);
+            g.setStroke(colors.cellOn());
             g.setLineWidth(2);
             g.strokeRect(HEADER, HEADER + (double) highlightedRow * cell - sy - 1, w - HEADER - 1, cell + 2);
         }
         if (isFocused() && cursorRow >= 0 && cursorCol >= 0) {   // UXD § 9 : anneau ambre 3 px, ardoise 1 px dedans
             double x = HEADER + (double) cursorCol * cell - sx, y = HEADER + (double) cursorRow * cell - sy;
-            g.setStroke(AMBER);
+            g.setStroke(colors.focusOuter());
             g.setLineWidth(3);
             g.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3);
-            g.setStroke(SLATE);
+            g.setStroke(colors.focusInner());
             g.setLineWidth(1);
             g.strokeRect(x + 3.5, y + 3.5, cell - 7, cell - 7);
         }
         g.restore();
-        drawHeaders(g, w, h, sx, sy, c0, c1, r0, r1);
+        drawHeaders(g, colors, w, h, sx, sy, c0, c1, r0, r1);
     }
 
     /** Numéros fixes ; sous 24 px par case, une colonne sur 5 seulement (sinon les nombres se chevauchent). */
-    private void drawHeaders(GraphicsContext g, double w, double h, double sx, double sy, int c0, int c1, int r0, int r1) {
+    private void drawHeaders(GraphicsContext g, Palette colors, double w, double h, double sx, double sy,
+                             int c0, int c1, int r0, int r1) {
         int cell = geometry.cell();
-        g.setFill(BACKGROUND);
+        g.setFill(colors.gridBackground());
         g.fillRect(0, 0, w, HEADER);
         g.fillRect(0, 0, HEADER, h);
-        g.setFill(HEADER_TEXT);
+        g.setFill(colors.headerText());
         g.setFont(Font.font(Math.min(12, Math.max(10, cell * 0.45))));
         g.setTextBaseline(VPos.CENTER);
         g.save();

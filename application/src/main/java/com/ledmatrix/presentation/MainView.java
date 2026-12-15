@@ -209,10 +209,30 @@ final class MainView {
         matrix.getItems().add(item("Changer les dimensions…", null, this::resize));
         Menu view = new Menu("Affichage");
         view.getItems().addAll(item("Zoom avant", "Shortcut+PLUS", () -> zoom(+1)), item("Zoom arrière", "Shortcut+MINUS", () -> zoom(-1)),
-                item("Zoom 100 %", "Shortcut+0", () -> zoom(0)));
+                item("Zoom 100 %", "Shortcut+0", () -> zoom(0)), new javafx.scene.control.SeparatorMenuItem(), ledTintMenu());
         Menu help = new Menu("Aide");
         help.getItems().add(item("Raccourcis clavier", "F1", this::shortcuts));
         return new MenuBar(file, edit, matrix, view, help);
+    }
+
+    /**
+     * Teinte des LED de l'aperçu, celle des matrices de Proteus (UXD D-20). Préférence locale : elle
+     * ne change ni le projet ni les fichiers exportés.
+     */
+    private Menu ledTintMenu() {
+        Menu menu = new Menu("Couleur des LED de l'aperçu");
+        ToggleGroup group = new ToggleGroup();
+        for (LedTint tint : LedTint.values()) {
+            javafx.scene.control.RadioMenuItem choice = new javafx.scene.control.RadioMenuItem(tint.label());
+            choice.setToggleGroup(group);
+            choice.setSelected(tint == Appearance.palette().tint());
+            choice.setOnAction(e -> guarded(() -> {
+                Appearance.tint(tint);
+                preferences.ledTint(tint);
+            }));
+            menu.getItems().add(choice);
+        }
+        return menu;
     }
 
     private String exportLabel() {
@@ -396,8 +416,9 @@ final class MainView {
         previewTitle.getStyleClass().add("titre-panneau");
         ScrollPane previewBox = new ScrollPane(new StackPane(preview));
         previewBox.setPrefViewportHeight(180);
+        previewBox.setMinHeight(Region.USE_PREF_SIZE);   // c'est le tableau qui rétrécit, pas l'aperçu
         previewBox.setFitToWidth(true);
-        previewBox.setStyle("-fx-background: #111827;");
+        previewBox.getStyleClass().add("fond-apercu");   // jeton couleur/aperçu-fond (theme.css)
 
         Label binaryTitle = new Label("Données binaires");
         binaryTitle.getStyleClass().add("titre-panneau");
@@ -436,8 +457,10 @@ final class MainView {
         Button export = button("Exporter pour le montage", this::export);
         export.getStyleClass().add("primaire");
         export.setMaxWidth(Double.MAX_VALUE);
-        VBox box = new VBox(8, header(previewTitle, previewCount), previewBox, header(binaryTitle, binarySize),
-                montageBar(), imageBar, table, export);
+        // Titre, montage et taille sur des lignes distinctes : rien n'est tronqué dans un panneau étroit (1024 px).
+        binarySize.getStyleClass().add("secondaire");
+        VBox box = new VBox(8, header(previewTitle, previewCount), previewBox, binaryTitle,
+                montageBar(), binarySize, imageBar, table, export);
         box.setPadding(new Insets(12));
         right = box;
         return box;
@@ -447,7 +470,7 @@ final class MainView {
      * Choix du montage pour lequel on exporte (U7 seule, ou U4 et U5). Caché s'il n'y en a qu'un.
      * Le choix est gardé pour la prochaine session (UXD D-19).
      */
-    private HBox montageBar() {
+    private VBox montageBar() {
         Label label = new Label("Montage");
         label.setMinWidth(Region.USE_PREF_SIZE);
         label.setLabelFor(montageChoice);
@@ -467,9 +490,7 @@ final class MainView {
                 });
             }
         });
-        HBox bar = new HBox(8, label, montageChoice);
-        HBox.setHgrow(montageChoice, Priority.ALWAYS);
-        bar.setAlignment(Pos.CENTER_LEFT);
+        VBox bar = new VBox(4, label, montageChoice);
         bar.setVisible(choices.size() > 1);
         bar.setManaged(choices.size() > 1);
         return bar;
