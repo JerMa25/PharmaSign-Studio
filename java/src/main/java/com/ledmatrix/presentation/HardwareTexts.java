@@ -45,20 +45,11 @@ final class HardwareTexts {
     static String describe(int rows, int columns, HardwareAdaptedOutput output) {
         HardwareProfile p = output.profile();
         String size = sizes(rows, columns, p);
-        if (output.scrolling() && output.steps() < output.cycleImages()) {
-            int least = output.cycleImages() / output.steps();
-            boolean even = output.cycleImages() % output.steps() == 0;
-            return size + "\nLe motif défile de droite à gauche en " + output.steps() + " positions, chacune tenue "
-                    + least + (even ? "" : " à " + (least + 1)) + " images : un passage dure " + output.cycleImages()
-                    + " images, soit toute la mémoire lue.";
-        }
         if (output.scrolling()) {
-            return size + "\nLe motif défile de droite à gauche, une colonne par image : un passage dure "
-                    + output.cycleImages() + " images, répété " + output.repetitions() + " fois dans les "
-                    + p.imagesRead() + " images lues.";
+            return size + "\nLe motif est plus large que le panneau : il défile de droite à gauche, en boucle.";
         }
         boolean full = rows == p.panelRows() && columns == p.panelColumns();
-        return size + (full ? "\nImage fixe." : "\nImage fixe, placée en haut à gauche du panneau.");
+        return size + (full ? "\nImage fixe." : "\nImage fixe, centrée sur le panneau.");
     }
 
     /** Résumé d'une animation : nombre d'images et partage de la mémoire lue. */

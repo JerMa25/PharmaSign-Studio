@@ -131,4 +131,89 @@ class TwoEpromWorkspaceTest {
             assertEquals(cells(loop.get(i)), image(u4, u5, i), "image " + i);
         }
     }
+
+    private void exportMatchesPreview(List<Pattern> frames) throws Exception {
+        model.export(folder, "vu");
+        byte[] u4 = Files.readAllBytes(folder.resolve("vu_U4.bin")), u5 = Files.readAllBytes(folder.resolve("vu_U5.bin"));
+        for (int i = 0; i < 512; i++) {
+            assertEquals(cells(frames.get(AnimationComposer.frameAt(i % 256, frames.size(), 256))), image(u4, u5, i), "image " + i);
+        }
+    }
+
+    @Test
+    @DisplayName("Sans effet : un petit motif est centré, dans l'aperçu comme sur le circuit, et au même endroit qu'avec un effet")
+    void petitMotifSansEffet() throws Exception {
+        model.startStroke(0, 0, Tool.ON);
+        List<Pattern> still = model.animationFrames();
+        assertEquals(1, still.size());
+        assertTrue(still.getFirst().cellAt(4, 4).isOn());
+        assertFalse(model.adapted().scrolling());
+        exportMatchesPreview(still);
+        model.setEffect(AnimationEffect.BLINK);
+        assertEquals(cells(still.getFirst()), cells(model.animationFrames().getFirst()));
+    }
+
+    @Test
+    @DisplayName("Sans effet : un motif de 16 × 16 est montré et exporté tel quel")
+    void pleinPanneauSansEffet() throws Exception {
+        model.newMatrix(16, 16);
+        model.startStroke(0, 3, Tool.ON);
+        assertTrue(model.animationFrames().isEmpty());
+        exportMatchesPreview(List.of(model.pattern()));
+    }
+
+    @Test
+    @DisplayName("Sans effet : un texte long défile dans l'aperçu comme sur le circuit, à une vitesse lisible")
+    void texteLongSansEffet() throws Exception {
+        model.convertText("PHARMACIE");
+        List<Pattern> frames = model.animationFrames();
+        exportMatchesPreview(frames);
+        int steps = 0;
+        for (int i = 1; i < frames.size(); i++) {
+            steps += cells(frames.get(i)).equals(cells(frames.get(i - 1))) ? 0 : 1;
+        }
+        double speed = steps / model.hardware().loopSeconds();
+        assertTrue(speed > 4 && speed < 13, speed + " colonnes par seconde");
+        model.setEffect(AnimationEffect.SCROLL_LEFT);
+        assertEquals(frames.stream().map(TwoEpromWorkspaceTest::cells).toList(),
+                model.animationFrames().stream().map(TwoEpromWorkspaceTest::cells).toList());
+        model.newMatrix(8, 241);
+        model.startStroke(0, 0, Tool.ON);
+        assertEquals(ErrorCode.CIRCUIT_TOO_LONG, assertThrows(OperationException.class, () -> model.adapted()).error().code());
+    }
+
+    @Test
+    @DisplayName("Enregistrer puis rouvrir : l'effet et toutes les animations reviennent, et l'export est identique")
+    void enregistrerLesAnimations() throws Exception {
+        model.convertText("OUVERT");
+        assertFalse(model.isDirty() && model.projectFile().isPresent());
+        model.setEffect(AnimationEffect.TYPE);
+        Path one = folder.resolve("une.ledproj"), several = folder.resolve("trois.ledproj");
+        model.save(one);
+        model.setEffect(AnimationEffect.WAVE);
+        assertTrue(model.isDirty(), "changer d'effet est une modification à enregistrer");
+        model.open(one);
+        assertEquals(AnimationEffect.TYPE, model.effect());
+        assertEquals(1, model.sceneCount());
+
+        model.addScene();
+        model.loadLibraryPattern(model.libraryPattern("pharmacie/coeur"));
+        model.setEffect(AnimationEffect.BEAT);
+        model.addScene();
+        model.start(AnimatedStart.PHARMACY.getFirst());
+        model.selectScene(1);
+        byte[] u4 = model.adapted().memory(0), u5 = model.adapted().memory(1);
+        model.save(several);
+        model.newMatrix(16, 16);
+        assertEquals(1, model.sceneCount());
+        model.open(several);
+        assertFalse(model.isDirty());
+        assertFalse(model.canUndo());
+        assertEquals(3, model.sceneCount());
+        assertEquals(1, model.currentScene());
+        assertEquals(AnimationEffect.BEAT, model.effect());
+        assertEquals(AnimationEffect.TYPE, model.sceneEffect(0));
+        assertArrayEquals(u4, model.adapted().memory(0));
+        assertArrayEquals(u5, model.adapted().memory(1));
+    }
 }

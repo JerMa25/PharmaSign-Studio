@@ -3,6 +3,8 @@ package com.ledmatrix.infrastructure;
 import com.ledmatrix.application.validation.ErrorCode;
 import com.ledmatrix.application.validation.MatrixLimits;
 import com.ledmatrix.application.validation.OperationException;
+import com.ledmatrix.domain.AnimatedPattern;
+import com.ledmatrix.domain.AnimationEffect;
 import com.ledmatrix.domain.CellState;
 import com.ledmatrix.domain.MatrixConfiguration;
 import com.ledmatrix.domain.Pattern;
@@ -13,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
@@ -276,6 +279,55 @@ class JsonProjectRepositoryTest {
         assertArrayEquals(before, Files.readAllBytes(file));
         try (Stream<Path> files = Files.list(dir)) {
             assertEquals(1, files.count(), "aucun fichier temporaire ne doit rester");
+        }
+    }
+
+    // ---------- animations (propriété facultative) ----------
+
+    @Test
+    @DisplayName("Animations : relues à l'identique ; le motif courant reste à sa place dans le format du SDD, version 1")
+    void animations() throws IOException {
+        Project base = croix8x8();
+        Pattern other = new Pattern(UUID.randomUUID(), "Point", PatternOrigin.TEXT, new MatrixConfiguration(2, 3), "é");
+        other.setCellState(1, 2, CellState.ON);
+        Project project = new Project(base.id(), base.name(), 1, base.createdAt(), base.modifiedAt(), List.of(
+                new AnimatedPattern(other, AnimationEffect.BLINK), new AnimatedPattern(base.pattern(), AnimationEffect.NONE)), 1);
+        Path file = dir.resolve("anime.ledproj");
+        repository.save(project, file);
+        Project reread = repository.load(file);
+        assertEquals(1, reread.current());
+        assertEquals(cells(base.pattern()), cells(reread.pattern()));
+        assertEquals(List.of(AnimationEffect.BLINK, AnimationEffect.NONE), reread.animations().stream().map(AnimatedPattern::effect).toList());
+        assertEquals(cells(other), cells(reread.animations().getFirst().pattern()));
+        assertEquals("é", reread.animations().getFirst().pattern().sourceText());
+        JsonNode root = JsonMapper.builder().build().readTree(Files.readAllBytes(file));
+        assertEquals(1, root.get("schemaVersion").asInt());
+        assertEquals("00011000", root.get("pattern").get("cells").get(0).asString());
+    }
+
+    @Test
+    @DisplayName("Sans effet, rien n'est ajouté au format du SDD ; un ancien fichier s'ouvre sans effet")
+    void sansAnimation() throws IOException {
+        Path file = dir.resolve("simple.ledproj");
+        repository.save(croix8x8(), file);
+        assertFalse(Files.readString(file).contains("animations"));
+        assertEquals(AnimationEffect.NONE, repository.load(file).animations().getFirst().effect());
+    }
+
+    @Test
+    @DisplayName("Effet inconnu : motif ouvert sans effet ; animations incohérentes : fichier refusé")
+    void animationsAbimees() throws IOException {
+        Project base = croix8x8();
+        Path file = dir.resolve("a.ledproj");
+        repository.save(new Project(base.id(), base.name(), 1, base.createdAt(), base.modifiedAt(),
+                List.of(new AnimatedPattern(base.pattern(), AnimationEffect.BLINK)), 0), file);
+        String json = Files.readString(file);
+        assertEquals(AnimationEffect.NONE, repository.load(write("b.ledproj", json.replace("BLINK", "FUTUR"))).animations().getFirst().effect());
+        String current = "\"current\" : 0";
+        assertTrue(json.contains(current));
+        for (String bad : List.of("\"current\" : 1", "\"current\" : -1", "\"current\" : \"0\"", "\"autre\" : 0")) {
+            Path broken = write("c.ledproj", json.replace(current, bad));
+            assertEquals(ErrorCode.PROJECT_UNREADABLE, assertThrows(OperationException.class, () -> repository.load(broken)).error().code(), bad);
         }
     }
 

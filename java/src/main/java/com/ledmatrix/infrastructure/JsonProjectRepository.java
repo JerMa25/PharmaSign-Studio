@@ -5,6 +5,8 @@ import com.ledmatrix.application.validation.ErrorCode;
 import com.ledmatrix.application.validation.MatrixLimits;
 import com.ledmatrix.application.validation.OperationError;
 import com.ledmatrix.application.validation.OperationException;
+import com.ledmatrix.domain.AnimatedPattern;
+import com.ledmatrix.domain.AnimationEffect;
 import com.ledmatrix.domain.CellState;
 import com.ledmatrix.domain.MatrixConfiguration;
 import com.ledmatrix.domain.Pattern;
@@ -16,6 +18,8 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import tools.jackson.core.JacksonException;
@@ -34,6 +38,10 @@ import tools.jackson.databind.node.ObjectNode;
  * dimensions positives et supportées, nombre de lignes = rows, longueur de chaque ligne = columns,
  * symboles 0/1, dates valides, nom non vide. Les propriétés inconnues sont ignorées ; une version
  * inconnue est rejetée proprement. L'écriture passe par AtomicFileWriter (temporaire puis remplacement).
+ *
+ * PROPOSITION du 17 déc. 2026, à valider par l'équipe : une propriété FACULTATIVE « animations » garde l'effet et
+ * les autres animations. Elle n'est écrite que s'il y en a ; le reste du fichier et schemaVersion ne changent pas.
+ * Un logiciel conforme au SDD qui ne la connaît pas l'ignore et ouvre le motif.
  */
 public final class JsonProjectRepository implements ProjectRepositoryPort {
 
@@ -42,7 +50,7 @@ public final class JsonProjectRepository implements ProjectRepositoryPort {
 
     private final String applicationVersion;
     /**
-     * Taille maximale d'un .ledproj lu (1 Mio). Le plus gros projet possible (64 × 256) fait moins
+     * Taille maximale d'un .ledproj lu (1 Mio). Le plus gros motif possible (64 × 256) fait moins
      * de 20 Kio : au-delà, ce n'est pas un projet (vidéo renommée, fichier abîmé). On le refuse
      * AVANT de le lire, pour ne pas saturer la mémoire (PR-07 ; SDD § 4.3.1 : fichiers validés
      * avant chargement).
@@ -79,9 +87,6 @@ public final class JsonProjectRepository implements ProjectRepositoryPort {
     }
 
     private ObjectNode toJson(Project project) {
-        Pattern pattern = project.pattern();
-        MatrixConfiguration matrix = pattern.matrixConfiguration();
-
         ObjectNode root = mapper.createObjectNode();
         root.put("format", FORMAT);
         root.put("schemaVersion", SCHEMA_VERSION);
@@ -93,6 +98,26 @@ public final class JsonProjectRepository implements ProjectRepositoryPort {
         metadata.put("modifiedAt", project.modifiedAt().toString());
         metadata.put("applicationVersion", applicationVersion);
 
+        writePattern(root, project.pattern());
+        List<AnimatedPattern> animations = project.animations();
+        if (animations.size() > 1 || animations.getFirst().effect() != AnimationEffect.NONE) {
+            ObjectNode node = root.putObject("animations");
+            node.put("current", project.current());
+            ArrayNode items = node.putArray("items");
+            for (int i = 0; i < animations.size(); i++) {
+                ObjectNode item = items.addObject();
+                item.put("effect", animations.get(i).effect().name());
+                if (i != project.current()) {   // celle-ci a son motif plus haut, à la place prévue par le SDD
+                    writePattern(item, animations.get(i).pattern());
+                }
+            }
+        }
+        return root;
+    }
+
+    /** Les objets « matrix » et « pattern » du SDD. */
+    private static void writePattern(ObjectNode root, Pattern pattern) {
+        MatrixConfiguration matrix = pattern.matrixConfiguration();
         ObjectNode matrixNode = root.putObject("matrix");
         matrixNode.put("rows", matrix.rows());
         matrixNode.put("columns", matrix.columns());
@@ -114,7 +139,6 @@ public final class JsonProjectRepository implements ProjectRepositoryPort {
             }
             cells.add(line.toString());
         }
-        return root;
     }
 
     // =====================================================================
@@ -162,6 +186,36 @@ public final class JsonProjectRepository implements ProjectRepositoryPort {
         Instant modifiedAt = instant(metadata, "modifiedAt", name);
         // applicationVersion : informatif, non contrôlé (le SDD n'en fait pas une règle).
 
+        Pattern pattern = readPattern(root, name);
+        JsonNode animations = root.get("animations");
+        if (animations == null || animations.isNull()) {
+            return new Project(projectId, projectName, version, createdAt, modifiedAt, pattern);
+        }
+        List<AnimatedPattern> all = new ArrayList<>();
+        JsonNode items = animations.get("items");
+        int current = integer(animations, "current", name);
+        if (items == null || !items.isArray() || current < 0 || current >= items.size()) {
+            throw unreadable(name, "animations incohérentes", null);
+        }
+        for (int i = 0; i < items.size(); i++) {
+            JsonNode item = items.get(i);
+            all.add(new AnimatedPattern(i == current ? pattern : readPattern(item, name), effect(item, name)));
+        }
+        return new Project(projectId, projectName, version, createdAt, modifiedAt, all, current);
+    }
+
+    /** Un effet inconnu (fichier d'une version plus récente) n'empêche pas d'ouvrir le motif : il est sans effet. */
+    private static AnimationEffect effect(JsonNode item, String name) {
+        String value = text(item, "effect", name);
+        for (AnimationEffect e : AnimationEffect.values()) {
+            if (e.name().equals(value)) {
+                return e;
+            }
+        }
+        return AnimationEffect.NONE;
+    }
+
+    private Pattern readPattern(JsonNode root, String name) {
         JsonNode matrixNode = object(root, "matrix", name);
         int rows = integer(matrixNode, "rows", name);
         int columns = integer(matrixNode, "columns", name);
@@ -197,7 +251,7 @@ public final class JsonProjectRepository implements ProjectRepositoryPort {
                 }
             }
         }
-        return new Project(projectId, projectName, version, createdAt, modifiedAt, pattern);
+        return pattern;
     }
 
     // ---------- petites fonctions de lecture stricte ----------

@@ -35,28 +35,25 @@ class HardwareTextsTest {
     }
 
     @Test
-    @DisplayName("TC-53 : montage à une EPROM : défilement étalé, positions tenues plusieurs images")
-    void defilementEtale() {
+    @DisplayName("TC-53 : montage à une EPROM : mêmes textes, sans U4 ni U5")
+    void montageUneEprom() {
         var single = new SingleEpromPanelAdapter();
         assertEquals("U7 : 8\u202F192 octets", HardwareTexts.size(single.profile()));
-        assertEquals("Motif : 1 × 35      Panneau du montage : 16 × 16\nLe motif défile de droite à gauche en 51 positions, "
-                + "chacune tenue 2 à 3 images : un passage dure 128 images, soit toute la mémoire lue.",
+        assertEquals("Motif : 1 × 35      Panneau du montage : 16 × 16\nLe motif est plus large que le panneau : il défile "
+                + "de droite à gauche, en boucle.",
                 HardwareTexts.describe(1, 35, single.adapt(new BinaryRepresentation(new byte[5], 1, 35, 5))));
-        assertEquals("Motif : 1 × 48      Panneau du montage : 16 × 16\nLe motif défile de droite à gauche en 64 positions, "
-                + "chacune tenue 2 images : un passage dure 128 images, soit toute la mémoire lue.",
-                HardwareTexts.describe(1, 48, single.adapt(new BinaryRepresentation(new byte[6], 1, 48, 6))));
     }
 
     @Test
     @DisplayName("Résumé : image fixe, plein panneau, défilement")
     void resume() {
         var team = new TwoEpromPanelAdapter();
-        assertEquals("Motif : 1 × 8      Panneau du montage : 16 × 16\nImage fixe, placée en haut à gauche du panneau.",
+        assertEquals("Motif : 1 × 8      Panneau du montage : 16 × 16\nImage fixe, centrée sur le panneau.",
                 HardwareTexts.describe(1, 8, team.adapt(new BinaryRepresentation(new byte[1], 1, 8, 1))));
         assertEquals("Motif : 16 × 16      Panneau du montage : 16 × 16\nImage fixe.",
                 HardwareTexts.describe(16, 16, team.adapt(new BinaryRepresentation(new byte[32], 16, 16, 2))));
-        assertEquals("Motif : 1 × 20      Panneau du montage : 16 × 16\nLe motif défile de droite à gauche, une colonne "
-                + "par image : un passage dure 36 images, répété 7 fois dans les 256 images lues.",
+        assertEquals("Motif : 1 × 20      Panneau du montage : 16 × 16\nLe motif est plus large que le panneau : il "
+                + "défile de droite à gauche, en boucle.",
                 HardwareTexts.describe(1, 20, team.adapt(new BinaryRepresentation(new byte[3], 1, 20, 3))));
         assertEquals("Motif : 8 × 32      Panneau du montage : 8 × 32\nImage fixe.",
                 HardwareTexts.describe(8, 32, new OtherPanelAdapter().adapt(new BinaryRepresentation(new byte[32], 8, 32, 4))));

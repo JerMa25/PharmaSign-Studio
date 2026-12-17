@@ -1,6 +1,7 @@
 package com.ledmatrix.presentation;
 
 import com.ledmatrix.application.validation.OperationException;
+import com.ledmatrix.domain.AnimationEffect;
 import com.ledmatrix.domain.HardwareAdaptedOutput;
 import com.ledmatrix.domain.HardwareMemory;
 import com.ledmatrix.domain.MatrixConfiguration;
@@ -781,10 +782,15 @@ final class MainView {
         }
     }
 
-    /** Sans effet : le motif (ou la bande). Avec un effet : le panneau du montage, animé. */
+    /** Le panneau du montage, animé ou fixe ; le motif lui-même s'il est éteint ou trop haut pour le panneau. */
     private void drawPreview() {
         int total = model.hardware().imagesRead();
         List<com.ledmatrix.domain.Pattern> images = sceneStrip.whole() ? model.loopFrames() : model.animationFrames();
+        if (images.size() == 1) {
+            player.stop();
+            preview.drawLeds(MatrixCanvas.Grid.of(images.getFirst()), player.cell());
+            return;
+        }
         if (!images.isEmpty()) {
             player.play(images, sceneStrip.whole() ? total : model.screens(), model.hardware().imageSeconds());
             return;
@@ -857,11 +863,9 @@ final class MainView {
         int images = output.scrolling() ? output.cycleImages() : 1;
         factory.setMax(images);
         imageSpinner.setDisable(images == 1);
-        imageInfo.setText(output.scrolling() ? "/ " + images + (!model.severalScenes() && model.animationFrames().isEmpty() ? " · défilement" : " · animation") : "fixe");
-        imageInfo.setTooltip(new javafx.scene.control.Tooltip(!model.animationFrames().isEmpty()
-                ? "Les images de l'animation se partagent les " + images + " écrans lus par le montage." : output.scrolling()
-                ? "Un passage du texte dure " + images + " images" + (output.repetitions() > 1 ? " ; il est répété " + output.repetitions() + " fois" : "")
-                        + " dans les " + output.profile().imagesRead() + " images lues par le montage."
+        imageInfo.setText(output.scrolling() ? "/ " + images + (!model.severalScenes() && model.effect() == AnimationEffect.NONE ? " · défilement" : " · animation") : "fixe");
+        imageInfo.setTooltip(new javafx.scene.control.Tooltip(output.scrolling()
+                ? "Les images de l'animation se partagent les " + images + " écrans lus par le montage."
                 : "La même image est recopiée dans toute la mémoire."));
         refreshTable(output, Math.min(imageSpinner.getValue(), images) - 1);
     }
@@ -920,7 +924,8 @@ final class MainView {
         if (!confirmDiscard()) {
             return false;
         }
-        int r = model.hasPattern() ? model.matrix().rows() : 8, c = model.hasPattern() ? model.matrix().columns() : 8;
+        int r = model.hasPattern() ? model.matrix().rows() : model.hardware().panelRows();   // au départ : la taille du panneau
+        int c = model.hasPattern() ? model.matrix().columns() : model.hardware().panelColumns();
         NewMatrixDialog dialog = new NewMatrixDialog(model, r, c);
         dialog.initOwner(stage);
         var d = dialog.showAndWait();
@@ -964,28 +969,15 @@ final class MainView {
         }
     }
 
-    /** Le format .ledproj du SDD ne contient qu'un motif : le dire avant que les autres animations soient perdues. */
-    private boolean confirmSingleSave() {
-        return !model.severalScenes() || Dialogs.confirm(stage, "Enregistrer une seule animation ?",
-                "Le projet ne peut garder que le motif affiché (animation " + (model.currentScene() + 1) + " sur " + model.sceneCount()
-                        + "), sans son effet. Les autres restent ouvertes, mais ne seront pas dans le fichier. "
-                        + "Pour tout garder ensemble, exportez le fichier .bin.", "Enregistrer");
-    }
-
     private void save() {
         if (model.projectFile().isPresent()) {
-            if (confirmSingleSave()) {
-                guarded(() -> model.save(model.projectFile().get()));
-            }
+            guarded(() -> model.save(model.projectFile().get()));
         } else {
             saveAs();
         }
     }
 
     private void saveAs() {
-        if (!confirmSingleSave()) {
-            return;
-        }
         FileChooser chooser = chooser("Enregistrer le projet", "Projet LED (*.ledproj)", "*.ledproj");
         chooser.setInitialFileName(model.suggestedBaseName() + ".ledproj");
         File f = chooser.showSaveDialog(stage);

@@ -298,8 +298,9 @@ class WorkspaceModelTest {
             byte[] u5 = fakes.exported.get(folder.resolve("motif_U5.bin"));
             assertEquals(8192, u4.length);
             assertEquals(8192, u5.length);
-            // Motif du SDD 11001 / 01100 / 10111, en haut à gauche : une colonne par octet, bit 0 en haut.
-            assertEquals("05 03 06 04 05 00 00 00", HexFormat.ofDelimiter(" ").withUpperCase().formatHex(u4, 0, 8));
+            // Motif du SDD 11001 / 01100 / 10111, centré (6 lignes et 5 colonnes vides avant) : une colonne par octet, bit 0 en haut.
+            assertEquals("00 00 00 00 00 40 C0 80", HexFormat.ofDelimiter(" ").withUpperCase().formatHex(u4, 0, 8));
+            assertEquals("00 00 00 00 00 01 00 01", HexFormat.ofDelimiter(" ").withUpperCase().formatHex(u4, 8, 16));
             assertArrayEquals(model.adapted().memory(0), u4);
         }
 

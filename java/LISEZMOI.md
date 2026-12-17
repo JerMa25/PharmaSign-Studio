@@ -11,7 +11,7 @@ JDK 25 ; Maven et JavaFX sont téléchargés automatiquement par le wrapper :
 
 ```
 ./mvnw javafx:run    (Windows : .\mvnw.cmd javafx:run)   lancer l'application
-./mvnw test          (Windows : .\mvnw.cmd test)         lancer les 552 tests
+./mvnw test          (Windows : .\mvnw.cmd test)         lancer les 559 tests
 ```
 
 ## Organisation (SDD § 7.2)
@@ -44,7 +44,9 @@ Cadence (rapport de l'équipe) : horloge à 2 516 Hz, 50,87 ms par image, 256 im
 ## Animations et composition
 
 Fonctions ajoutées à la demande, à faire valider par l'équipe : 27 effets appliqués au motif de l'utilisateur, textes et images mis
-bout à bout, enseignes de pharmacie prêtes à défiler, et jusqu'à 6 animations dans un même export. L'effet n'est pas enregistré dans
-le `.ledproj`. Les exports animés n'ont pas encore été essayés dans Proteus. Plan de tests : `docs/membre4/Plan_de_tests_v0.3.md`.
+bout à bout, enseignes de pharmacie prêtes à défiler, et jusqu'à 6 animations dans un même export. Le `.ledproj` garde les
+animations dans une propriété facultative (`animations`) ; sans animation, il est identique au format du SDD. Les exports ont été
+vérifiés dans Proteus le 17 décembre.
+Plan de tests : `docs/membre4/Plan_de_tests_v0.3.md`.
 
 Les tests de `MontageReferenceTest` sont ignorés si les fichiers de référence du montage ne sont pas sur le poste.

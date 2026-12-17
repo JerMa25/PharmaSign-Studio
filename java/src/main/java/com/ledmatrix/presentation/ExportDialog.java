@@ -98,7 +98,7 @@ final class ExportDialog extends Dialog<ExportedFiles> {
         try {
             com.ledmatrix.domain.HardwareAdaptedOutput output = model.adapted();
             summary.setText(model.severalScenes() ? HardwareTexts.describeSequence(model.playedScenes(), hardware)
-                    : model.animationFrames().isEmpty() ? HardwareTexts.describe(model.rows(), model.columns(), output)
+                    : model.effect() == com.ledmatrix.domain.AnimationEffect.NONE ? HardwareTexts.describe(model.rows(), model.columns(), output)
                     : HardwareTexts.describeAnimation(model.rows(), model.columns(), model.effect(), output));
             exportable = true;
         } catch (OperationException ex) {

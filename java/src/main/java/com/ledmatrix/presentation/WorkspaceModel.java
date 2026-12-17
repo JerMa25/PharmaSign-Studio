@@ -8,6 +8,7 @@ import com.ledmatrix.application.validation.MatrixLimits;
 import com.ledmatrix.application.validation.OperationError;
 import com.ledmatrix.application.validation.OperationException;
 import com.ledmatrix.application.validation.ValidationResult;
+import com.ledmatrix.domain.AnimatedPattern;
 import com.ledmatrix.domain.AnimationComposer;
 import com.ledmatrix.domain.AnimationEffect;
 import com.ledmatrix.domain.BinaryRepresentation;
@@ -493,17 +494,18 @@ public final class WorkspaceModel {
 
     // ------------------------------------------------------------------ animations (proposition du 16 déc. 2026)
 
-    /** L'effet choisi ; il s'applique au motif entier, sans le modifier. Il n'est pas gardé dans le .ledproj (format du SDD). */
+    /** L'effet choisi ; il s'applique au motif entier, sans le modifier. Le projet le garde (propriété facultative). */
     public AnimationEffect effect() {
         return effect;
     }
 
-    /** Change d'effet (annulable). Le motif n'est pas modifié : rien à réenregistrer. */
+    /** Change d'effet (annulable). */
     public void setEffect(AnimationEffect newEffect) {
         requirePattern();
         if (effect != Objects.requireNonNull(newEffect)) {
             remember(snapshot());
             effect = newEffect;
+            dirty = true;
             changed();
         }
     }
@@ -513,11 +515,14 @@ public final class WorkspaceModel {
         return fitsPanelHeight(requirePattern()) && animator().fallsBackToScrolling(pattern, effect, maxPages(screens()));
     }
 
-    /** Les images de l'animation, à la taille du panneau ; vide sans effet, ou si le motif est trop haut ou tout éteint. */
+    /**
+     * Ce que montre le panneau, image par image. Sans effet : un motif trop large y défile, un petit y est centré (une
+     * seule image). Vide si le motif a déjà la taille du panneau, s'il est trop haut ou tout éteint.
+     */
     public List<Pattern> animationFrames() {
         if (frames == null) {
             frames = !fitsPanelHeight(requirePattern()) ? List.of()
-                    : severalScenes() ? framesOrStill(pattern, effect, screens())
+                    : severalScenes() || effect == AnimationEffect.NONE && !fillsPanel(pattern) ? framesOrStill(pattern, effect, screens())
                     : paced(animator().frames(pattern, effect, maxPages(screens())), pattern, effect, screens());
         }
         return frames;
@@ -550,11 +555,15 @@ public final class WorkspaceModel {
         return p.matrixConfiguration().rows() <= hardware().panelRows();
     }
 
+    private boolean fillsPanel(Pattern p) {
+        return p.matrixConfiguration().rows() == hardware().panelRows() && p.matrixConfiguration().columns() == hardware().panelColumns();
+    }
+
     private PatternAnimator animator() {
         return new PatternAnimator(hardware().panelRows(), hardware().panelColumns());
     }
 
-    /** Ce qui sera exporté : l'animation, ou toutes les animations à la suite. Vide pour un simple motif. */
+    /** Ce qui sera exporté : l'animation, ou toutes les animations à la suite. Vide pour un motif fixe qui remplit le panneau. */
     private List<BinaryRepresentation> exportedBinaries() {
         Map<Pattern, BinaryRepresentation> known = new IdentityHashMap<>();
         return (severalScenes() ? loopFrames() : animationFrames()).stream()
@@ -864,7 +873,8 @@ public final class WorkspaceModel {
             still = still == null ? output : still;
         }
         List<BinaryRepresentation> images = exportedBinaries();
-        return images.isEmpty() ? still : app.exportBinary().prepareAnimation(images);
+        return images.isEmpty() ? still
+                : images.size() == 1 ? app.exportBinary().prepare(images.getFirst()) : app.exportBinary().prepareAnimation(images);
     }
 
     // ------------------------------------------------------------------ fichiers
@@ -899,7 +909,9 @@ public final class WorkspaceModel {
         Pattern named = PatternCopies.renamed(requirePattern(), name);
         UUID id = projectId != null ? projectId : UUID.randomUUID();
         Instant created = createdAt != null ? createdAt : now;
-        app.saveProject().execute(new Project(id, name, Project.CURRENT_SCHEMA_VERSION, created, now, named), destination);
+        List<AnimatedPattern> animations = new ArrayList<>(allScenes().stream().map(s -> new AnimatedPattern(s.pattern(), s.effect())).toList());
+        animations.set(scene, new AnimatedPattern(named, effect));
+        app.saveProject().execute(new Project(id, name, Project.CURRENT_SCHEMA_VERSION, created, now, animations, scene), destination);
         pattern = named;
         projectFile = destination;
         projectId = id;
@@ -912,7 +924,11 @@ public final class WorkspaceModel {
     /** Ouvre un .ledproj (OpenProjectUseCase). En cas d'erreur, le document courant est intact. */
     public void open(Path source) {
         Project project = app.openProject().execute(Objects.requireNonNull(source));
-        replaceDocument(project.pattern(), source, project.id(), project.createdAt());
+        List<AnimatedPattern> animations = project.animations();
+        if (animations.size() > maxScenes()) {   // fichier fait pour un montage plus grand : le dire, plutôt que d'en perdre
+            throw new OperationException(OperationError.of(ErrorCode.PROJECT_UNREADABLE, "name", source.getFileName(), "reason", "trop d'animations"));
+        }
+        replaceDocument(project, source);
         recordRecent(source);
     }
 
@@ -952,7 +968,7 @@ public final class WorkspaceModel {
         Objects.requireNonNull(baseName);
         adapted();   // un motif trop grand est refusé avant toute écriture, animé ou non
         List<BinaryRepresentation> images = exportedBinaries();
-        return images.isEmpty() ? app.exportBinary().execute(binary(), folder, baseName)
+        return images.size() < 2 ? app.exportBinary().execute(images.isEmpty() ? binary() : images.getFirst(), folder, baseName)
                 : app.exportBinary().executeAnimation(images, folder, baseName);
     }
 
@@ -976,13 +992,21 @@ public final class WorkspaceModel {
         changed();
     }
 
+    private void replaceDocument(Project project, Path file) {
+        List<Scene> all = project.animations().stream()
+                .map(a -> new Scene(a.pattern(), a.pattern().matrixConfiguration(), a.effect())).toList();
+        replaceDocument(all, project.current(), file, project.id(), project.createdAt());
+    }
+
     /** Remplace tout le document (nouveau ou ouvert) : la matrice prend la taille du motif. */
     void replaceDocument(Pattern newPattern, Path file, UUID id, Instant created) {
-        pattern = Objects.requireNonNull(newPattern);
-        matrix = newPattern.matrixConfiguration();
-        scenes = null;
-        scene = 0;
-        effect = AnimationEffect.NONE;
+        replaceDocument(List.of(new Scene(Objects.requireNonNull(newPattern), newPattern.matrixConfiguration(), AnimationEffect.NONE)),
+                0, file, id, created);
+    }
+
+    private void replaceDocument(List<Scene> all, int index, Path file, UUID id, Instant created) {
+        show(all, index);
+        strokeState = null;
         added = null;
         projectFile = file;
         projectId = id;

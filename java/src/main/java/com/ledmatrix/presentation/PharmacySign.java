@@ -3,16 +3,22 @@ package com.ledmatrix.presentation;
 import com.ledmatrix.domain.Pattern;
 import java.util.Arrays;
 import java.util.List;
-import javafx.animation.AnimationTimer;
+import java.util.TimerTask;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javafx.application.Platform;
+import javafx.geometry.Rectangle2D;
+import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.image.Image;
 import javafx.scene.layout.Region;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.RadialGradient;
 import javafx.scene.paint.Stop;
 import javafx.scene.shape.Circle;
+import javafx.stage.Screen;
+import javafx.stage.Stage;
 
 /**
  * Décor de l'accueil (demande du 16 déc. 2026) : une enseigne de pharmacie en forme de croix, assombrie, qui joue
@@ -30,8 +36,8 @@ final class PharmacySign extends Region {
     private static final double PICTURE_SECONDS = 5;
     private static final double SCROLL_SPEED = 13;  // LED par seconde
     private static final double FADE_SECONDS = 1.1;
-    private static final long FRAME_NANOS = 40_000_000;   // 25 images par seconde suffisent
-    private static final int SHADES = 64;
+    private static final long FRAME_MILLIS = 66;   // 15 images par seconde : les fondus sont lents
+    private static final int SHADES = 32;
 
     private final Canvas canvas = new Canvas();
     /** Lueur de l'enseigne dans la nuit, très légère. */
@@ -40,24 +46,53 @@ final class PharmacySign extends Region {
     private final List<Pattern> pictures;
     private final double scrollSeconds;
     private final Color[] shades = new Color[SHADES + 1];
+    private final Image[] leds = new Image[SHADES + 1];
+    private double ledSize;
     /** Nuance déjà dessinée de chaque LED : on ne redessine que celles qui changent (décor peu gourmand). */
     private final int[] shown = new int[SIDE * SIDE];
     private final HygieiaCup cup = new HygieiaCup(SIDE);
     private double elapsed;
     private long last;
 
-    private final AnimationTimer timer = new AnimationTimer() {
-        @Override
-        public void handle(long now) {
-            if (last == 0) {
-                last = now;
-            } else if (now - last >= FRAME_NANOS) {
-                elapsed += Math.min((now - last) / 1e9, 0.1);   // pas de saut après une pause de la fenêtre
-                last = now;
-                draw();
-            }
+    /**
+     * Horloge à part : un AnimationTimer réveille toute l'interface 60 fois par seconde, même pour ne rien dessiner.
+     * Au plus une image en attente, et aucune quand la fenêtre est réduite ou derrière une autre.
+     */
+    private java.util.Timer clock;
+    private final AtomicBoolean pending = new AtomicBoolean();
+
+    private void tick() {
+        pending.set(false);
+        if (clock == null || getScene() == null || getScene().getWindow() instanceof Stage s && (s.isIconified() || !s.isFocused())) {
+            last = 0;
+            return;
         }
-    };
+        long now = System.nanoTime();
+        if (last != 0) {
+            elapsed += Math.min((now - last) / 1e9, 0.15);   // pas de saut après une pause de la fenêtre
+            draw();
+        }
+        last = now;
+    }
+
+    private void start() {
+        clock = new java.util.Timer("accueil", true);
+        clock.schedule(new TimerTask() {
+            @Override
+            public void run() {
+                if (pending.compareAndSet(false, true)) {
+                    Platform.runLater(PharmacySign.this::tick);
+                }
+            }
+        }, FRAME_MILLIS, FRAME_MILLIS);
+    }
+
+    private void stop() {
+        if (clock != null) {
+            clock.cancel();
+            clock = null;
+        }
+    }
 
     /** @param pictures motifs de 16 × 16 au plus, montrés l'un après l'autre au centre */
     PharmacySign(Pattern word, List<Pattern> pictures) {
@@ -69,6 +104,7 @@ final class PharmacySign extends Region {
         }
         Color green = Theme.Tint.GREEN.on;
         glow.setManaged(false);
+        glow.setCache(true);   // sinon ce dégradé, derrière les LED, est recalculé à chaque image
         glow.setFill(new RadialGradient(0, 0, 0.5, 0.5, 0.5, true, CycleMethod.NO_CYCLE,
                 new Stop(0, green.deriveColor(0, 1, 1, 0.055)), new Stop(0.5, green.deriveColor(0, 1, 1, 0.022)),
                 new Stop(1, green.deriveColor(0, 1, 1, 0))));
@@ -79,10 +115,9 @@ final class PharmacySign extends Region {
         elapsed = still ? SNAKE_CLIMB + 2 : 0;
         sceneProperty().addListener((o, before, scene) -> {   // arrêtée dès que l'on quitte l'accueil
             last = 0;
-            if (scene == null || still) {
-                timer.stop();
-            } else {
-                timer.start();
+            stop();
+            if (scene != null && !still) {
+                start();
             }
         });
     }
@@ -111,7 +146,10 @@ final class PharmacySign extends Region {
     }
 
     private void draw() {
-        double cell = canvas.getWidth() / SIDE, led = cell * 0.78, gap = (cell - led) / 2;
+        double cell = canvas.getWidth() / SIDE;
+        if (cell != ledSize) {
+            paintLeds(cell);
+        }
         GraphicsContext g = canvas.getGraphicsContext2D();
 
         // Une boucle : coupe et serpent, mot qui défile, motif 1, onde, puis coupe, mot, motif 2…
@@ -143,9 +181,20 @@ final class PharmacySign extends Region {
                 }
                 shown[r * SIDE + c] = shade;
                 g.clearRect(c * cell, r * cell, cell, cell);
-                g.setFill(shades[shade]);
-                g.fillOval(c * cell + gap, r * cell + gap, led, led);
+                g.drawImage(leds[shade], c * cell, r * cell, cell, cell);
             }
+        }
+    }
+
+    /** Une image par nuance, préparée une fois : la recopier coûte moins que de redessiner un rond. */
+    private void paintLeds(double cell) {
+        ledSize = cell;
+        double size = Math.ceil(cell * Screen.getPrimary().getOutputScaleX());   // nettes sur un écran à haute densité
+        SnapshotParameters view = new SnapshotParameters();
+        view.setFill(Color.TRANSPARENT);
+        view.setViewport(new Rectangle2D(0, 0, size, size));
+        for (int i = 0; i <= SHADES; i++) {
+            leds[i] = new Circle(size / 2, size / 2, size * 0.39, shades[i]).snapshot(view, null);
         }
     }
 
