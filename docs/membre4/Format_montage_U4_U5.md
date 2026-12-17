@@ -37,7 +37,7 @@ DE LA GARE » et des dessins nets (immeuble, boîte de médicaments, personnage)
 
 | Motif | Ce que l'application écrit |
 | --- | --- |
-| 16 colonnes au plus | La même image dans les 512 images, motif placé en haut à gauche |
+| 16 colonnes au plus | La même image dans les 512 images ; depuis le 17 déc., un petit motif est centré (l'adaptateur seul le place en haut à gauche) |
 | 17 à 240 colonnes (bande de texte) | Défilement : à l'image f, la colonne x du panneau montre la colonne f − 16 + x du motif. Le texte entre par la droite et avance d'une colonne par image ; un passage dure colonnes + 16 images. Les passages sont répétés **en entier** dans les 256 images lues, le reste est éteint : le compteur ne coupe jamais un passage. |
 | Plus de 240 colonnes | Refusé (CIRCUIT_TOO_LONG) : un passage ne tiendrait pas dans 256 images |
 | Plus de 16 lignes | Refusé (CIRCUIT_TOO_TALL) : le panneau n'a que 16 lignes |
@@ -127,4 +127,12 @@ L'application exporte de nouveau pour ce montage (`Launcher`). Cadence : rapport
 
 Valeurs dans `TwoEpromPanelAdapter` (`CLOCK_HZ`, `CLOCKS_PER_IMAGE`). Les animations se répètent dans la boucle au lieu
 d'être étirées (`PatternAnimator.paced`). Le rangement des octets décrit par le rapport (§ 4.3 et 4.4) est celui de
-l'adaptateur. Pas encore essayé dans Proteus.
+l'adaptateur.
+
+**Essai dans Proteus (17 déc.).** Sur une copie du circuit du 14 déc., recâblée comme dans le rapport, les exports
+s'affichent correctement : aucune LED manquante, 256 images lues dans l'ordre. À contrôler sur le circuit de l'équipe :
+
+- A10 sur Q14 et A11 sur Q15, pour U4 et U5. Dans le fichier du 14 déc. elles sont à la masse : seules les 64 premières
+  images sont lues, donc une animation est coupée.
+- U3:B, broche 13, sur Q10 ; horloge à 2 516 Hz.
+- Une LED allumée éclaire parfois sa voisine de droite ; les fichiers d'origine de l'équipe font pareil.

@@ -86,3 +86,11 @@ Enseigne de pharmacie en croix, assombrie, à droite des boutons (`PharmacySign`
 - L'export écrit de nouveau « nom_U4.bin » et « nom_U5.bin ». Les mentions de U7 plus haut décrivent l'état du 16 déc.
 - Cadence tirée du rapport de l'équipe : 50,87 ms par image, boucle de 13 s (voir `Format_montage_U4_U5.md`). La durée vient maintenant du profil du montage (`HardwareProfile.imageSeconds`).
 - Conséquences : textes jusqu'à 240 colonnes, 6 animations au plus, 25 pages au lieu de 6 pour les effets sur un texte long ; un effet se répète environ toutes les 3 s.
+
+## Corrections du 17 déc. (demande de l'utilisatrice)
+
+- **Enregistrement** : le .ledproj garde l'effet et toutes les animations (`AnimatedPattern`, propriété facultative « animations »). Les mentions contraires plus haut sont dépassées. schemaVersion reste 1 : un logiciel conforme au SDD ignore la propriété. À valider par l'équipe.
+- **Aperçu fidèle** : il montre toujours le panneau. Sans effet, un texte long défile (environ 8 colonnes par seconde, au lieu de 20) et un petit motif est centré, dans l'aperçu comme dans l'export.
+- « Nouvelle matrice » propose d'abord la taille du panneau (16 × 16).
+- Accueil : charge du processeur divisée par deux (19 % d'un cœur au lieu de 40 %, sans carte graphique), même aspect.
+- Essai dans Proteus : voir TC-69, AN-12 et AN-13 du plan de tests.
