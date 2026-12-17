@@ -11,7 +11,7 @@ JDK 25 ; Maven et JavaFX sont téléchargés automatiquement par le wrapper :
 
 ```
 ./mvnw javafx:run    (Windows : .\mvnw.cmd javafx:run)   lancer l'application
-./mvnw test          (Windows : .\mvnw.cmd test)         lancer les 559 tests
+./mvnw test          (Windows : .\mvnw.cmd test)         lancer les 560 tests
 ```
 
 ## Organisation (SDD § 7.2)

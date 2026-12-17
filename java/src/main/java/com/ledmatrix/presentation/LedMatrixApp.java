@@ -7,6 +7,7 @@ import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
+import javafx.scene.image.Image;
 import javafx.stage.Stage;
 
 /**
@@ -21,6 +22,9 @@ public final class LedMatrixApp extends Application {
 
     /** Nom de l'application, montré à l'utilisateur. */
     static final String NAME = "PharmaSign";
+
+    /** Icône de l'application (croix de pharmacie en LED), dessinée par Brian Brusly ; source : icons/icone.svg. */
+    static final int[] ICON_SIZES = {16, 24, 32, 48, 64, 128, 256, 512};
 
     private static final System.Logger LOG = System.getLogger(LedMatrixApp.class.getName());
     private static Supplier<ApplicationServices> assembly;
@@ -80,6 +84,13 @@ public final class LedMatrixApp extends Application {
             scene.getStylesheets().add(css.toExternalForm());
         } else {
             LOG.log(System.Logger.Level.WARNING, "theme.css introuvable : interface sans mise en forme");
+        }
+        for (int size : ICON_SIZES) {   // le système choisit la taille qui lui convient ; les dialogues reprennent l'icône
+            try (var in = getClass().getResourceAsStream("icons/icone-" + size + ".png")) {
+                stage.getIcons().add(new Image(in));
+            } catch (java.io.IOException | RuntimeException e) {
+                LOG.log(System.Logger.Level.WARNING, "Icône de " + size + " px introuvable", e);
+            }
         }
         stage.setMinWidth(1024);   // D-07 : fenêtre d'au moins 1024 × 640
         stage.setMinHeight(640);

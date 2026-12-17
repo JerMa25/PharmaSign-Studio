@@ -2,12 +2,12 @@
 
 17 décembre 2026 · Membre 4 (services applicatifs, persistance, export, QA)
 
-**État : 559 tests automatisés (JUnit), 0 échec, 0 ignoré** sur le poste du membre 4 (`cd java && ./mvnw test`). 73 cas sont définis.
-Restent à faire à la main : 8 cas dans l'application (TC-05, 16, 27, 32, 33, 35, 36, 37). Les exports ont été essayés dans Proteus le 17 déc. (TC-69) ; reste à les charger dans le circuit à jour de l'équipe.
+**État : 560 tests automatisés (JUnit), 0 échec, 0 ignoré** sur le poste du membre 4 (`cd java && ./mvnw test`). 74 cas sont définis.
+Restent à faire à la main : 8 cas dans l'application (TC-05, 16, 27, 32, 33, 35, 36, 37). Les exports ont été essayés dans Proteus le 17 déc. (TC-69) , puis chargés avec succès dans le circuit de l'équipe par l'utilisatrice.
 
 | Version | Date | Contenu |
 | --- | --- | --- |
-| 0.3 | 17 déc. 2026 | Animations, composition, séquences, bibliothèque de pharmacie, accueil, montage U4 + U5 actif à la cadence du rapport de l'équipe (TC-54 à TC-73) |
+| 0.3 | 17 déc. 2026 | Animations, composition, séquences, bibliothèque de pharmacie, accueil, montage U4 + U5 actif à la cadence du rapport de l'équipe (TC-54 à TC-74) |
 | 0.2, mise à jour | 15 déc. 2026 | Domaine, texte, bibliothèque, interface, robustesse, performances, montages (TC-41 à TC-53) ; 426 tests |
 | 0.2 | 14 déc. 2026 | SDD Draft 0.1 : .ledproj, Java, JUnit, contrôles d'intégrité (TC-38 à TC-40) |
 
@@ -106,11 +106,12 @@ Un cas sans test automatisé se vérifie à la main dans l'application.
 | TC-66 | Accueil | Fenêtre de 1366 × 860 et de 1024 × 640 ; 0, 1 et 8 projets, nom très long, fichier introuvable | Rien de coupé ; seule la liste défile | — | Vérifié le 17 déc. par le robot d'interface (captures) |
 | TC-67 | Aperçu | Bouton de vitesse 1×, 2×, 4× plus lent ; pause | 67, 37 et 19 images en 1,2 s ; 1 en pause ; le fichier exporté ne change pas | — | Vérifié le 17 déc. par le robot d'interface (mesure) |
 | TC-68 | Montage U4 + U5 actif (décision du 17 déc.) | Cadence du profil comparée au rapport de l'équipe (§ 5.3 : 2 516 Hz, division par 8) | 50,87 ms par image, boucle de 13,0 s | — | Passe : HardwareAdaptedOutputTest, TwoEpromWorkspaceTest |
-| TC-69 | Montage U4 + U5 | Simuler dans Proteus 8.13 : coupe d'Hygie fixe, petit motif, « Remplir », texte PHARMACIE ; comparer les captures aux fichiers | Aucune LED manquante ; images dans l'ordre ; les 256 images sont lues | — | Passe le 17 déc., sur une copie du circuit du 14 déc. recâblée d'après le rapport (Q10 vers U3:B ; Q14 et Q15 vers A10 et A11 ; 2 516 Hz). 0 LED manquante sur 36 captures ; LED en trop : voir AN-12 |
+| TC-69 | Montage U4 + U5 | Simuler dans Proteus 8.13 : coupe d'Hygie fixe, petit motif, « Remplir », texte PHARMACIE ; comparer les captures aux fichiers | Aucune LED manquante ; images dans l'ordre ; les 256 images sont lues | — | Passe le 17 déc., sur une copie du circuit du 14 déc. recâblée d'après le rapport (Q10 vers U3:B ; Q14 et Q15 vers A10 et A11 ; 2 516 Hz). 0 LED manquante sur 36 captures ; LED en trop : voir AN-12. Puis essayé avec succès sur le circuit de l'équipe par l'utilisatrice |
 | TC-70 | FR-17, FR-19, IMR-04, T-4, CA-09 | Enregistrer puis rouvrir un effet, et trois animations | Effets, ordre et export identiques ; sans effet, le fichier est exactement celui du SDD | — | Passe : TwoEpromWorkspaceTest, JsonProjectRepositoryTest |
 | TC-71 | .ledproj | Effet inconnu ; liste d'animations incohérente | Motif ouvert sans effet ; fichier refusé (MSG-08) | — | Passe : JsonProjectRepositoryTest |
 | TC-72 | Aperçu fidèle | Sans effet : petit motif, 16 × 16, texte long | L'aperçu et les fichiers montrent la même chose : centré, tel quel, défilant à 8 colonnes par seconde environ | — | Passe : TwoEpromWorkspaceTest |
 | TC-73 | Accueil | Charge du processeur, animation en marche (écran virtuel, sans carte graphique) | 19 % d'un cœur, contre 40 % avant ; 1 % à l'arrêt ; en pause si la fenêtre est derrière une autre | — | Mesuré le 17 déc. (la pause n'a pas été mesurée) |
+| TC-74 | Icône de l'application | Ouvrir l'application ; fichiers de 16 à 512 px | Croix de pharmacie en LED (icône de Brian Brusly) | — | Passe : AppIconTest ; présence sur la fenêtre vérifiée par le robot |
 
 ## Exigences sans cas de test et anomalies relevées
 
