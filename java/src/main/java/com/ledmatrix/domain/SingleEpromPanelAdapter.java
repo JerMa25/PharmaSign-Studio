@@ -36,10 +36,13 @@ public final class SingleEpromPanelAdapter implements HardwareAdapter {
     /** Au-delà, les colonnes + 16 positions ne tiennent plus dans 128 écrans. */
     private static final int MAX_COLUMNS = SCREENS_READ - COLUMNS;
 
+    /** Horloge à 2 000 Hz, 32 coups par écran : la boucle dure 2,05 s. */
+    private static final double SCREEN_SECONDS = 32 / 2000.0;
+
     private static final HardwareProfile PROFILE = new HardwareProfile(
             "Panneau 16 × 16, une EPROM U7", ROWS, COLUMNS, MAX_COLUMNS,
             List.of(new HardwareMemory("U7", "C1-C16", "EPROM U7")),
-            EPROM_BYTES, SCREENS_READ,
+            EPROM_BYTES, SCREENS_READ, SCREEN_SECONDS,
             IntStream.range(0, BYTES_PER_SCREEN).mapToObj(SingleEpromPanelAdapter::ledsAt).toList(),
             "Une ligne d'un module 8 × 8 par octet, bit 0 = LED de gauche ; 32 octets par image ; "
                     + "1 = allumée ; ni en-tête ni métadonnée. Programmez « _U7 » dans U7.");

@@ -19,6 +19,9 @@ import javafx.stage.Stage;
  */
 public final class LedMatrixApp extends Application {
 
+    /** Nom de l'application, montré à l'utilisateur. */
+    static final String NAME = "PharmaSign";
+
     private static final System.Logger LOG = System.getLogger(LedMatrixApp.class.getName());
     private static Supplier<ApplicationServices> assembly;
 
@@ -43,7 +46,7 @@ public final class LedMatrixApp extends Application {
         try {
             stage.hide();
             Alert a = new Alert(Alert.AlertType.ERROR, Dialogs.MESSAGES.startupFailure());
-            a.setTitle("Générateur de motifs LED");
+            a.setTitle(NAME);
             a.setHeaderText("Démarrage impossible");
             a.showAndWait();
         } finally {
@@ -85,7 +88,7 @@ public final class LedMatrixApp extends Application {
         Runnable showHome = () -> {
             home[0].refresh();
             scene.setRoot(home[0]);
-            stage.setTitle("Générateur de motifs LED — Accueil");
+            stage.setTitle(NAME + " — Accueil");
         };
         MainView view = new MainView(stage, model,
                 folder -> openFolder(stage, folder), showHome, reporter);
@@ -98,6 +101,7 @@ public final class LedMatrixApp extends Application {
                 () -> { if (view.openProject()) showMain.run(); },
                 path -> openRecent(stage, model, view, path, showMain, home[0]));
 
+        Theme.onChange(view::tintChanged);
         stage.setScene(scene);
         stage.setOnCloseRequest(e -> {
             if (scene.getRoot() == view.root() && !view.confirmDiscard()) {

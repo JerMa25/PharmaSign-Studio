@@ -34,9 +34,9 @@ public final class DiagnosticLog implements AutoCloseable {
         this.handler = handler;
     }
 
-    /** Le journal dans {@code ~/.generateur-led/}, à côté des projets récents. */
+    /** Le journal dans {@code ~/.pharmasign/}, à côté des projets récents. */
     public static Optional<DiagnosticLog> inUserHome() {
-        return install(Path.of(System.getProperty("user.home"), ".generateur-led"));
+        return install(Path.of(System.getProperty("user.home"), JsonRecentProjects.FOLDER));
     }
 
     /**

@@ -19,7 +19,7 @@ class LauncherTest {
     @DisplayName("Tous les composants réels s'assemblent ; police, bibliothèque et moteur répondent")
     void assemblageReel() {
         ApplicationServices app = Launcher.assemble();
-        assertEquals(6, app.browseLibrary().findCategories().size(), "bibliothèque D-16");
+        assertEquals("Pharmacie", app.browseLibrary().findCategories().getFirst().name(), "bibliothèque");
         var pattern = app.convertText().execute(new TextInput("OK"), new MatrixConfiguration(8, 11));
         assertEquals(8, app.generateBinary().execute(pattern).payload().length / 2, "police + moteur");
         assertFalse(com.ledmatrix.application.validation.ErrorMessages.french().unexpected().isBlank(), "messages");

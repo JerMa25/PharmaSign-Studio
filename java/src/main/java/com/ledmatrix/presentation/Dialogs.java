@@ -17,7 +17,48 @@ final class Dialogs {
     /** Réponse au dialogue « Modifications non enregistrées » (SCR-11). */
     enum UnsavedChoice { SAVE, DISCARD, CANCEL }
 
+    /** « Annuler », en français quelle que soit la langue du système. */
+    static final ButtonType CANCEL = new ButtonType("Annuler", ButtonBar.ButtonData.CANCEL_CLOSE);
+
     private Dialogs() {
+    }
+
+    /**
+     * Présentation commune (maquettes du 16 déc. 2026) : titre en grand, pas d'icône, boutons à droite dans
+     * le même ordre sur tous les systèmes (Annuler d'abord, action principale en dernier), largeur naturelle.
+     */
+    static void style(javafx.scene.control.Dialog<?> dialog, String title) {
+        dialog.setTitle(title);
+        dialog.setHeaderText(title);
+        dialog.setGraphic(null);
+        dialog.setResizable(true);
+        if (dialog instanceof Alert && dialog.getDialogPane().getContentText() != null) {
+            // Le texte d'un Alert est coupé par « … » dès qu'il passe sur deux lignes : on le pose nous-mêmes
+            javafx.scene.control.Label text = new javafx.scene.control.Label(dialog.getDialogPane().getContentText());
+            wrap(text);
+            text.setPrefWidth(480);
+            dialog.getDialogPane().setContent(text);
+        }
+        if (dialog.getDialogPane().lookup(".button-bar") instanceof ButtonBar bar) {
+            bar.setButtonOrder("L+CUNYXBIOAR");
+            bar.getButtons().forEach(b -> ButtonBar.setButtonUniformSize(b, false));
+        }
+    }
+
+    /** Infobulle rapide : elle porte le nom des boutons qui n'ont qu'une image. */
+    static javafx.scene.control.Tooltip tooltip(String text) {
+        javafx.scene.control.Tooltip t = new javafx.scene.control.Tooltip(text);
+        t.setShowDelay(javafx.util.Duration.millis(250));
+        return t;
+    }
+
+    /** Un groupe de boutons dont un reste toujours enfoncé : recliquer sur le choix actif ne l'annule pas. */
+    static void keepOneSelected(javafx.scene.control.ToggleGroup group) {
+        group.selectedToggleProperty().addListener((o, old, now) -> {
+            if (now == null && old != null && group.getToggles().contains(old)) {
+                group.selectToggle(old);
+            }
+        });
     }
 
     /**
@@ -50,18 +91,15 @@ final class Dialogs {
     static void alert(Window owner, Alert.AlertType type, String title, String text) {
         Alert a = new Alert(type, text, ButtonType.OK);
         a.initOwner(owner);
-        a.setTitle(title);
-        a.setHeaderText(title);
+        style(a, title);
         a.showAndWait();
     }
 
     static boolean confirm(Window owner, String title, String text, String okLabel) {
         ButtonType ok = new ButtonType(okLabel, ButtonBar.ButtonData.OK_DONE);
-        ButtonType cancel = new ButtonType("Annuler", ButtonBar.ButtonData.CANCEL_CLOSE);
-        Alert a = new Alert(Alert.AlertType.CONFIRMATION, text, ok, cancel);
+        Alert a = new Alert(Alert.AlertType.CONFIRMATION, text, CANCEL, ok);
         a.initOwner(owner);
-        a.setTitle(title);
-        a.setHeaderText(title);
+        style(a, title);
         return a.showAndWait().filter(ok::equals).isPresent();
     }
 
@@ -69,14 +107,12 @@ final class Dialogs {
     static UnsavedChoice unsaved(Window owner, String documentName) {
         ButtonType save = new ButtonType("Enregistrer", ButtonBar.ButtonData.YES);
         ButtonType discard = new ButtonType("Ne pas enregistrer", ButtonBar.ButtonData.NO);
-        ButtonType cancel = new ButtonType("Annuler", ButtonBar.ButtonData.CANCEL_CLOSE);
         Alert a = new Alert(Alert.AlertType.WARNING,
-                "Enregistrer les modifications de « " + documentName + " » avant de fermer ?", save, discard, cancel);
+                "Enregistrer les modifications de « " + documentName + " » avant de fermer ?", CANCEL, discard, save);
         a.initOwner(owner);
-        a.setTitle("Modifications non enregistrées");
-        a.setHeaderText("Modifications non enregistrées");
+        style(a, "Modifications non enregistrées");
         Optional<ButtonType> r = a.showAndWait();
-        if (r.isEmpty() || r.get() == cancel) {
+        if (r.isEmpty() || r.get() == CANCEL) {
             return UnsavedChoice.CANCEL;
         }
         return r.get() == save ? UnsavedChoice.SAVE : UnsavedChoice.DISCARD;

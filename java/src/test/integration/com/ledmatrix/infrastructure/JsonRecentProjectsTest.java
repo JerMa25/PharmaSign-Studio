@@ -29,6 +29,18 @@ class JsonRecentProjectsTest {
     }
 
     @Test
+    @DisplayName("Passage au nom PharmaSign : la liste de l'ancien dossier est reprise une fois, sans l'effacer")
+    void ancienDossier() {
+        Path old = dir.resolve(".generateur-led/recent-projects.json");
+        var list = List.of(new RecentProject(dir.resolve("a.ledproj"), 8, 8, Instant.parse("2026-12-15T10:00:00Z")));
+        new JsonRecentProjects(old).store(list);
+        assertEquals(list, JsonRecentProjects.in(dir).load());
+        assertTrue(Files.exists(old));
+        JsonRecentProjects.in(dir).store(List.of());
+        assertTrue(JsonRecentProjects.in(dir).load().isEmpty());
+    }
+
+    @Test
     @DisplayName("Fichier absent ou abîmé : liste vide, sans erreur (une préférence n'est jamais critique)")
     void absentOuAbime() throws Exception {
         assertTrue(new JsonRecentProjects(dir.resolve("absent.json")).load().isEmpty());

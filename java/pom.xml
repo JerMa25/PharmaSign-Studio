@@ -9,8 +9,10 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
   <groupId>com.ledmatrix</groupId>
-  <artifactId>generateur-led-membre4</artifactId>
+  <artifactId>pharmasign</artifactId>
   <version>0.1.0-SNAPSHOT</version>
+  <name>PharmaSign</name>
+  <description>Création et animation de motifs LED pour enseignes de pharmacie, export du fichier .bin</description>
 
   <properties>
     <maven.compiler.release>25</maven.compiler.release>

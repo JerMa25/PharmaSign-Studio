@@ -9,15 +9,15 @@ import org.junit.jupiter.api.Test;
 class ZoomTest {
 
     @Test
-    @DisplayName("Par défaut : 100 %, cellules de 32 px (au moins 24 px exigés)")
+    @DisplayName("Par défaut : 100 %, cellules de 38 px (au moins 24 px exigés)")
     void parDefaut() {
         Zoom z = new Zoom();
         assertEquals(100, z.percent());
-        assertEquals(32, z.cell());
+        assertEquals(38, z.cell());
     }
 
     @Test
-    @DisplayName("Zoom avant jusqu'à 400 % (128 px), puis plus rien")
+    @DisplayName("Zoom avant jusqu'à 400 % (152 px), puis plus rien")
     void zoomAvant() {
         Zoom z = new Zoom();
         int guard = 0;
@@ -25,11 +25,11 @@ class ZoomTest {
             // monte d'un cran
         }
         assertEquals(400, z.percent());
-        assertEquals(128, z.cell());
+        assertEquals(152, z.cell());
     }
 
     @Test
-    @DisplayName("Zoom arrière jusqu'à 50 % (16 px), puis plus rien")
+    @DisplayName("Zoom arrière jusqu'à 50 % (19 px), puis plus rien")
     void zoomArriere() {
         Zoom z = new Zoom();
         int guard = 0;
@@ -37,7 +37,7 @@ class ZoomTest {
             // descend d'un cran
         }
         assertEquals(50, z.percent());
-        assertEquals(16, z.cell());
+        assertEquals(19, z.cell());
     }
 
     @Test

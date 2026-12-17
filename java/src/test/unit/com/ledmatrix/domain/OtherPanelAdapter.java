@@ -12,7 +12,7 @@ import java.util.stream.IntStream;
 public final class OtherPanelAdapter implements HardwareAdapter {
 
     private static final HardwareProfile PROFILE = new HardwareProfile("Panneau d'essai", 8, 32, 32,
-            List.of(new HardwareMemory("ROM", "C1-C32", "EPROM unique")), 64, 2,
+            List.of(new HardwareMemory("ROM", "C1-C32", "EPROM unique")), 64, 2, 1,
             IntStream.range(0, 32).mapToObj(a -> "L" + (a / 4 + 1) + ", C" + (a % 4 * 8 + 1) + "-C" + (a % 4 * 8 + 8)).toList(),
             "Une ligne du panneau par groupe de 4 octets.");
 

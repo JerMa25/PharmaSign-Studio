@@ -3,11 +3,10 @@ package com.ledmatrix.presentation;
 import com.ledmatrix.domain.Pattern;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
-import javafx.scene.paint.Color;
 
 /**
- * Aperçu LED (CMP-06, fond sombre) et vignettes de la bibliothèque. Repris de la méthode draw()
- * du prototype de Tasse. La grille de dessin est {@link GridView} (zone visible seulement).
+ * Aperçu LED (CMP-06, LED rondes sur fond sombre, teinte au choix) et vignettes en carrés. Repris de
+ * la méthode draw() du prototype de Tasse. La grille de dessin est {@link GridView} (zone visible seulement).
  */
 final class MatrixCanvas extends Canvas {
 
@@ -36,18 +35,6 @@ final class MatrixCanvas extends Canvas {
         }
     }
 
-    private static final Color BACKGROUND = Color.web("#111827");
-    private static final Color LED_ON = Color.web("#4ADE80");
-    private static final Color LED_OFF = Color.web("#374151");
-    private static final Color AMBER = Color.web("#F59E0B");
-
-    /** @param led toujours vrai : la grille de dessin est désormais GridView (zone visible seulement) */
-    MatrixCanvas(boolean led) {
-        if (!led) {
-            throw new IllegalArgumentException("la grille de dessin est GridView");
-        }
-    }
-
     /** Aperçu LED d'un motif quelconque (aperçu de l'espace de travail, vignettes, bibliothèque). */
     void drawLeds(Grid m, int cell) {
         drawLeds(m, cell, 0);
@@ -61,20 +48,49 @@ final class MatrixCanvas extends Canvas {
         setWidth((double) m.columns() * cell);
         setHeight((double) m.rows() * cell);
         GraphicsContext p = getGraphicsContext2D();
-        p.setFill(BACKGROUND);
+        p.setFill(Theme.LED_BACKGROUND);
         p.fillRect(0, 0, getWidth(), getHeight());
+        Theme.Tint tint = Theme.tint().get();
         for (int y = 0; y < m.rows(); y++) {
             for (int x = 0; x < m.columns(); x++) {
-                p.setFill(m.isOn(y, x) ? LED_ON : LED_OFF);
+                p.setFill(m.isOn(y, x) ? tint.on : tint.off);
                 p.fillOval((double) x * cell + 1, (double) y * cell + 1, cell - 2, cell - 2);
             }
         }
         if (frameColumns > 0 && frameColumns < m.columns()) {
-            p.setStroke(AMBER);
+            p.setStroke(Theme.AMBER);
             p.setLineWidth(3);
             p.setLineDashes(8, 4);
             p.strokeRect(1.5, 1.5, (double) frameColumns * cell - 3, (double) m.rows() * cell - 3);
             p.setLineDashes();
+        }
+    }
+
+    /** Vignette : carrés comme dans la grille de dessin (bibliothèque, projets récents, dialogue SCR-08). */
+    void drawCells(Grid m, int maxSize, int maxCell) {
+        int cell = Math.clamp(maxSize / Math.max(m.rows(), m.columns()), 1, maxCell);
+        setWidth((double) m.columns() * cell);
+        setHeight((double) m.rows() * cell);
+        GraphicsContext p = getGraphicsContext2D();
+        p.clearRect(0, 0, getWidth(), getHeight());
+        Theme.Cells colors = Theme.cells();
+        double gap = cell >= 4 ? 1 : 0;   // trop petit pour un espace entre les cases
+        p.setLineWidth(1);
+        p.setStroke(colors.border());
+        p.setFill(colors.on());
+        for (int y = 0; y < m.rows(); y++) {
+            for (int x = 0; x < m.columns(); x++) {
+                double left = (double) x * cell, top = (double) y * cell;
+                if (m.isOn(y, x)) {
+                    p.fillRect(left, top, cell - gap, cell - gap);
+                }
+                if (cell >= 5) {
+                    p.strokeRect(left + 0.5, top + 0.5, cell - gap - 1, cell - gap - 1);
+                }
+            }
+        }
+        if (cell < 5) {   // cases trop petites pour un contour : on encadre l'ensemble
+            p.strokeRect(0.5, 0.5, getWidth() - 1, getHeight() - 1);
         }
     }
 }

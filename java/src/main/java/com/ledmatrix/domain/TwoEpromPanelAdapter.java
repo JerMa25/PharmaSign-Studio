@@ -47,10 +47,16 @@ public final class TwoEpromPanelAdapter implements HardwareAdapter {
     /** Largeur maximale d'un motif qui défile : un cycle (colonnes + 16 images) doit tenir dans 256 images. */
     private static final int MAX_COLUMNS = IMAGES_READ - COLUMNS;
 
+    /** Fréquence de l'horloge, en hertz : rapport de l'équipe sur le montage Proteus, § 5.3 (réglage appliqué). */
+    private static final double CLOCK_HZ = 2516;
+    /** Coups d'horloge par image : 16 positions balayées, 8 fois de suite (U8:A, sortie Q10 ; même rapport, § 4.1 et 5.3). */
+    private static final int CLOCKS_PER_IMAGE = BYTES_PER_IMAGE * 8;
+    private static final double IMAGE_SECONDS = CLOCKS_PER_IMAGE / CLOCK_HZ;
+
     private static final HardwareProfile PROFILE = new HardwareProfile(
             "Panneau 16 × 16, EPROM U4 et U5", ROWS, COLUMNS, MAX_COLUMNS,
             List.of(new HardwareMemory("U4", "C1-C8", "EPROM U4"), new HardwareMemory("U5", "C9-C16", "EPROM U5")),
-            EPROM_BYTES, IMAGES_READ,
+            EPROM_BYTES, IMAGES_READ, IMAGE_SECONDS,
             IntStream.range(0, BYTES_PER_IMAGE).mapToObj(TwoEpromPanelAdapter::ledsAt).toList(),
             "Une colonne du panneau par octet, bit 0 = LED du haut ; 16 octets par image ; "
                     + "1 = allumée ; ni en-tête ni métadonnée. Programmez « _U4 » dans U4 et « _U5 » dans U5.");

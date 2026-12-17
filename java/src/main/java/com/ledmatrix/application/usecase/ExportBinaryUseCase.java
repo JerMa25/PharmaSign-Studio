@@ -5,6 +5,7 @@ import com.ledmatrix.application.validation.BinaryIntegrityValidator;
 import com.ledmatrix.application.validation.ErrorCode;
 import com.ledmatrix.application.validation.OperationError;
 import com.ledmatrix.application.validation.OperationException;
+import com.ledmatrix.domain.AnimationComposer;
 import com.ledmatrix.domain.BinaryRepresentation;
 import com.ledmatrix.domain.HardwareAdaptedOutput;
 import com.ledmatrix.domain.HardwareAdapter;
@@ -48,6 +49,19 @@ public final class ExportBinaryUseCase {
      * @throws OperationException CIRCUIT_TOO_TALL, CIRCUIT_TOO_LONG, ou un défaut d'intégrité (MSG-19)
      */
     public HardwareAdaptedOutput prepare(BinaryRepresentation binary) {
+        return hardware.adapt(check(binary, hardware.profile().maxColumns()));
+    }
+
+    /**
+     * Même contrôle et même adaptation pour une animation (proposition du 16 déc. 2026) : chaque image doit
+     * tenir sur le panneau.
+     */
+    public HardwareAdaptedOutput prepareAnimation(List<BinaryRepresentation> frames) {
+        int width = hardware.profile().panelColumns();
+        return new AnimationComposer(hardware).compose(frames.stream().map(f -> check(f, width)).toList());
+    }
+
+    private BinaryRepresentation check(BinaryRepresentation binary, int maxColumns) {
         Objects.requireNonNull(binary, "binary");
         BinaryRepresentation checked = integrity.validate(binary).orThrow();
         HardwareProfile panel = hardware.profile();
@@ -55,11 +69,11 @@ public final class ExportBinaryUseCase {
             throw new OperationException(OperationError.of(ErrorCode.CIRCUIT_TOO_TALL,
                     "rows", checked.rows(), "max", panel.panelRows()));
         }
-        if (checked.columns() > panel.maxColumns()) {
+        if (checked.columns() > maxColumns) {
             throw new OperationException(OperationError.of(ErrorCode.CIRCUIT_TOO_LONG,
-                    "columns", checked.columns(), "max", panel.maxColumns()));
+                    "columns", checked.columns(), "max", maxColumns));
         }
-        return hardware.adapt(checked);
+        return checked;
     }
 
     /** Les fichiers que l'export écrira dans le dossier : « nom_MÉMOIRE.bin », un par mémoire du montage. */
@@ -79,8 +93,16 @@ public final class ExportBinaryUseCase {
      * remonte (MSG-06, MSG-07 ou MSG-18 nomme le fichier) et il faut tout réexporter.
      */
     public ExportedFiles execute(BinaryRepresentation binary, Path folder, String baseName) {
+        return write(prepare(binary), folder, baseName);
+    }
+
+    /** Écrit une animation dans les mêmes fichiers qu'un motif (proposition du 16 déc. 2026). */
+    public ExportedFiles executeAnimation(List<BinaryRepresentation> frames, Path folder, String baseName) {
+        return write(prepareAnimation(frames), folder, baseName);
+    }
+
+    private ExportedFiles write(HardwareAdaptedOutput content, Path folder, String baseName) {
         List<Path> files = targets(folder, baseName);
-        HardwareAdaptedOutput content = prepare(binary);
         for (int i = 0; i < files.size(); i++) {
             writer.write(files.get(i), content.memory(i));
         }

@@ -8,55 +8,69 @@ import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
-import javafx.scene.control.RadioButton;
-import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.VBox;
 
 /**
- * SCR-08 « Adapter un motif » (maquette 8 de Tasse ; UXD § 4.3) : Centrer, Placer en haut à gauche,
- * Passer la matrice à la taille du motif, Annuler ; en cas de recadrage, les LED perdues sont annoncées.
+ * SCR-08 « Adapter le motif » (maquette du 16 déc. 2026) : un bouton par choix et un aperçu du résultat.
+ * L'aperçu montre « Centrer » puis suit le bouton survolé ou sélectionné au clavier ; les LED perdues
+ * par un recadrage y sont annoncées.
  */
 final class AdaptDialog extends Dialog<Placement> {
 
-    AdaptDialog(WorkspaceModel model, Pattern source) {
-        MatrixConfiguration from = source.matrixConfiguration();
-        MatrixConfiguration to = model.matrix();
-        boolean smaller = from.rows() <= to.rows() && from.columns() <= to.columns();
-        setTitle("Adapter un motif à la matrice");
-        setHeaderText("Adapter un motif à la matrice\nLe motif sélectionné (" + from.rows() + " × " + from.columns() + ") "
-                + (smaller ? "est plus petit que" : "ne tient pas dans") + " votre matrice (" + to.rows() + " × " + to.columns() + ").");
-        ButtonType apply = new ButtonType("Appliquer", ButtonBar.ButtonData.OK_DONE);
-        getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, apply);
+    private final WorkspaceModel model;
+    private final Pattern source;
+    private final MatrixCanvas preview = new MatrixCanvas();
+    private final Label result = new Label();
 
-        ToggleGroup group = new ToggleGroup();
-        RadioButton center = option(group, "Centrer le motif", "Place le motif au milieu de la matrice " + to.rows() + " × " + to.columns() + ".", Placement.CENTER);
-        RadioButton topLeft = option(group, "Placer en haut à gauche", "Aligne le motif sur la ligne L1, colonne C1.", Placement.TOP_LEFT);
-        RadioButton resize = option(group, "Changer la matrice pour " + from.rows() + " × " + from.columns(),
-                "Redimensionne la grille actuelle pour correspondre exactement au motif.", Placement.RESIZE_MATRIX);
-        Label lost = new Label();
-        Dialogs.wrap(lost);
-        setResizable(true);
-        lost.getStyleClass().add("message-avertissement");
-        group.selectedToggleProperty().addListener((o, a, t) -> {
-            int n = t == null ? 0 : model.ledsLostByPlacement(source, (Placement) t.getUserData());
-            lost.setText(n == 0 ? "" : "Attention : " + n + (n > 1 ? " LED allumées seront coupées." : " LED allumée sera coupée."));
-            Dialogs.fit(this);
-        });
-        center.setSelected(true);
-        Label intro = new Label("Choisissez comment positionner le motif dans votre grille, ou adaptez la taille de la matrice.");
-        intro.setWrapText(true);
-        VBox content = new VBox(10, intro, new Label("Options d'adaptation"), center, topLeft, resize, lost);
+    AdaptDialog(WorkspaceModel model, Pattern source) {
+        this.model = model;
+        this.source = source;
+        MatrixConfiguration from = source.matrixConfiguration(), to = model.matrix();
+        ButtonType topLeft = new ButtonType("Haut gauche", ButtonBar.ButtonData.OTHER);
+        ButtonType resize = new ButtonType("Passer en " + from.rows() + " × " + from.columns(), ButtonBar.ButtonData.NO);
+        ButtonType center = new ButtonType("Centrer", ButtonBar.ButtonData.OK_DONE);
+        getDialogPane().getButtonTypes().addAll(Dialogs.CANCEL, topLeft, resize, center);
+        Dialogs.style(this, "Adapter le motif");
+        follow(topLeft, Placement.TOP_LEFT);
+        follow(resize, Placement.RESIZE_MATRIX);
+        follow(center, Placement.CENTER);
+
+        Dialogs.wrap(result);
+        VBox content = new VBox(14, new Label("Le motif fait " + from.rows() + " × " + from.columns() + ", la matrice "
+                + to.rows() + " × " + to.columns() + "."), preview, result);
         content.setPadding(new Insets(8));
-        content.setPrefWidth(480);
+        content.setPrefWidth(568);
         getDialogPane().setContent(content);
-        setResultConverter(b -> b == apply && group.getSelectedToggle() != null ? (Placement) group.getSelectedToggle().getUserData() : null);
+        show(Placement.CENTER);
+        setResultConverter(b -> b == center ? Placement.CENTER : b == topLeft ? Placement.TOP_LEFT
+                : b == resize ? Placement.RESIZE_MATRIX : null);
     }
 
-    private static RadioButton option(ToggleGroup group, String title, String description, Placement value) {
-        RadioButton r = new RadioButton(title + "\n" + description);
-        r.setToggleGroup(group);
-        r.setUserData(value);
-        Dialogs.wrap(r);
-        return r;
+    private void follow(ButtonType type, Placement placement) {
+        var button = getDialogPane().lookupButton(type);
+        button.hoverProperty().addListener((o, a, on) -> {
+            if (on) {
+                show(placement);
+            }
+        });
+        button.focusedProperty().addListener((o, a, on) -> {
+            if (on) {
+                show(placement);
+            }
+        });
+    }
+
+    private void show(Placement placement) {
+        preview.drawCells(MatrixCanvas.Grid.of(model.previewPlacement(source, placement)), 552, 11);
+        int lost = model.ledsLostByPlacement(source, placement);
+        String what = switch (placement) {
+            case CENTER -> "motif centré";
+            case TOP_LEFT -> "motif en haut à gauche";
+            case RESIZE_MATRIX -> "la matrice prend la taille du motif";
+        };
+        result.setText("Aperçu : " + what + ", " + (lost == 0 ? "aucune LED perdue."
+                : lost + (lost > 1 ? " LED allumées perdues." : " LED allumée perdue.")));
+        result.getStyleClass().setAll("label", lost == 0 ? "secondaire" : "message-avertissement");
+        Dialogs.fit(this);
     }
 }

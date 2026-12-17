@@ -1,5 +1,6 @@
 package com.ledmatrix.presentation;
 
+import com.ledmatrix.domain.AnimationEffect;
 import com.ledmatrix.domain.HardwareAdaptedOutput;
 import com.ledmatrix.domain.HardwareMemory;
 import com.ledmatrix.domain.HardwareProfile;
@@ -58,6 +59,23 @@ final class HardwareTexts {
         }
         boolean full = rows == p.panelRows() && columns == p.panelColumns();
         return size + (full ? "\nImage fixe." : "\nImage fixe, placée en haut à gauche du panneau.");
+    }
+
+    /** Résumé d'une animation : nombre d'images et partage de la mémoire lue. */
+    static String describeAnimation(int rows, int columns, AnimationEffect effect, HardwareAdaptedOutput output) {
+        if (output.steps() == output.profile().imagesRead()) {   // boucle longue : l'animation s'y répète
+            return sizes(rows, columns, output.profile()) + "\nAnimation « " + effect.label() + " » : répétée sur les "
+                    + output.steps() + " images lues par le montage, puis la boucle recommence.";
+        }
+        return sizes(rows, columns, output.profile()) + "\nAnimation « " + effect.label() + " » : "
+                + output.steps() + " images, réparties sur les " + output.profile().imagesRead()
+                + " écrans lus par le montage, puis elle recommence.";
+    }
+
+    /** Résumé de plusieurs animations dans le même fichier. */
+    static String describeSequence(int animations, HardwareProfile p) {
+        return animations + " animations à la suite, réparties sur les " + p.imagesRead()
+                + " écrans lus par le montage, puis la boucle recommence.";
     }
 
     /** 8192 → « 8 192 » (espace fine insécable). */

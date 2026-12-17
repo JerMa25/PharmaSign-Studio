@@ -24,7 +24,7 @@ import javafx.scene.layout.VBox;
 import javafx.stage.DirectoryChooser;
 
 /**
- * Étape 4 : export pour le montage de l'équipe (d'après la maquette 10 de Tasse ; SCR-10).
+ * Étape 4 : export pour le montage (SCR-10, maquette du 16 déc. 2026).
  * Depuis le 15 déc. (décision de l'utilisatrice), un seul nom donne un fichier par mémoire du
  * montage (« nom_U4.bin » et « nom_U5.bin » pour celui de l'équipe) ; les textes viennent de son profil.
  * Le dialogue rappelle ce que contiennent les fichiers, avertit d'un motif tout éteint (MSG-12),
@@ -37,11 +37,10 @@ final class ExportDialog extends Dialog<ExportedFiles> {
 
     ExportDialog(WorkspaceModel model, Path initialFolder, Consumer<Path> openFolder) {
         HardwareProfile hardware = model.hardware();
-        setTitle("Exporter pour le montage");
-        setHeaderText("Exporter pour le montage\nÉtape 4 sur 4 — " + HardwareTexts.header(hardware));
         ButtonType exportType = new ButtonType("Exporter", ButtonBar.ButtonData.OK_DONE);
-        ButtonType openType = new ButtonType("Ouvrir le dossier", ButtonBar.ButtonData.LEFT);
-        getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, exportType);
+        ButtonType closeType = new ButtonType("Fermer", ButtonBar.ButtonData.CANCEL_CLOSE);
+        getDialogPane().getButtonTypes().addAll(Dialogs.CANCEL, exportType);
+        Dialogs.style(this, "Exporter le fichier .bin");
 
         TextField name = new TextField(model.suggestedBaseName());
         Label suffix = new Label(HardwareTexts.suffixes(hardware));
@@ -53,7 +52,6 @@ final class ExportDialog extends Dialog<ExportedFiles> {
         Button browse = new Button("Parcourir…");
         browse.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         suffix.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        setResizable(true);
         browse.setOnAction(e -> {
             DirectoryChooser chooser = new DirectoryChooser();
             chooser.setTitle("Dossier de destination");
@@ -68,8 +66,8 @@ final class ExportDialog extends Dialog<ExportedFiles> {
         });
 
         Label summary = new Label();
-        summary.getStyleClass().add("binaire");
-        Label convention = new Label(hardware.convention());
+        summary.getStyleClass().add("secondaire");
+        Label convention = new Label(HardwareTexts.header(hardware) + " " + hardware.convention());
         convention.getStyleClass().add("secondaire");
         List<OperationError> warnings = model.exportWarnings();
         Label warning = new Label(warnings.isEmpty() ? "" : Dialogs.MESSAGES.message(warnings.getFirst()));
@@ -80,18 +78,28 @@ final class ExportDialog extends Dialog<ExportedFiles> {
         result.setManaged(false);
         result.setVisible(false);
         Dialogs.wrap(summary, convention, warning, result);
+        Button open = new Button("Ouvrir le dossier");
+        open.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        HBox success = new HBox(16, open);
+        success.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        success.getStyleClass().add("encadre-succes");
+        success.setManaged(false);
+        success.setVisible(false);
 
-        VBox content = new VBox(8, new Label("Nom des fichiers"), new HBox(8, name, suffix), new Label("Dossier de destination"),
-                new HBox(8, folder, browse), summary, convention, warning, result);
+        VBox content = new VBox(8, new Label("Nom du fichier"), new HBox(8, name, suffix), new Label("Dossier"),
+                new HBox(8, folder, browse), summary, convention, warning, result, success);
         content.setPadding(new Insets(8));
-        content.setPrefWidth(540);
+        content.setPrefWidth(568);
         getDialogPane().setContent(content);
 
         Node exportButton = getDialogPane().lookupButton(exportType);
         // Le motif tient-il sur le panneau ? Sinon : message, et « Exporter » reste grisé.
         boolean exportable;
         try {
-            summary.setText(HardwareTexts.describe(model.rows(), model.columns(), model.adapted()));
+            com.ledmatrix.domain.HardwareAdaptedOutput output = model.adapted();
+            summary.setText(model.severalScenes() ? HardwareTexts.describeSequence(model.playedScenes(), hardware)
+                    : model.animationFrames().isEmpty() ? HardwareTexts.describe(model.rows(), model.columns(), output)
+                    : HardwareTexts.describeAnimation(model.rows(), model.columns(), model.effect(), output));
             exportable = true;
         } catch (OperationException ex) {
             summary.setText(HardwareTexts.sizes(model.rows(), model.columns(), hardware));
@@ -126,18 +134,20 @@ final class ExportDialog extends Dialog<ExportedFiles> {
             try {
                 ExportedFiles files = model.export(destination, base);
                 exported = files;
-                result.setText(success(files, hardware));
-                result.getStyleClass().setAll("label", "encadre-succes");
-                result.setManaged(true);
-                result.setVisible(true);
+                Label done = new Label(success(files, hardware));
+                Dialogs.wrap(done);
+                HBox.setHgrow(done, Priority.ALWAYS);
+                success.getChildren().setAll(done, open);
+                success.setManaged(true);
+                success.setVisible(true);
+                result.setManaged(false);
+                result.setVisible(false);
+                name.setEditable(false);
+                browse.setDisable(true);
                 warning.setManaged(false);
                 warning.setVisible(false);
-                getDialogPane().getButtonTypes().setAll(openType, ButtonType.CLOSE);
-                Dialogs.fit(this);
-                ((Button) getDialogPane().lookupButton(openType)).addEventFilter(ActionEvent.ACTION, ev -> {
-                    ev.consume();
-                    openFolder.accept(files.paths().getFirst().toAbsolutePath().getParent());
-                });
+                getDialogPane().getButtonTypes().setAll(closeType);
+                open.setOnAction(ev -> openFolder.accept(files.paths().getFirst().toAbsolutePath().getParent()));
             } catch (OperationException ex) {
                 fail(result, Dialogs.MESSAGES.message(ex.error()));
             }
@@ -149,12 +159,12 @@ final class ExportDialog extends Dialog<ExportedFiles> {
     /** MSG-05, puis la mémoire à programmer avec chaque fichier. */
     private static String success(ExportedFiles files, HardwareProfile hardware) {
         boolean several = files.paths().size() > 1;
-        StringBuilder text = new StringBuilder(several ? "Fichiers exportés avec succès\n" : "Fichier exporté avec succès\n");
+        StringBuilder text = new StringBuilder(several ? "✓ Fichiers exportés : " : "✓ Fichier exporté : ");
         for (int i = 0; i < files.paths().size(); i++) {
-            text.append("« ").append(files.paths().get(i).getFileName()).append(" » → ")
-                    .append(hardware.memories().get(i).component()).append('\n');
+            text.append(i == 0 ? "" : ", ").append(files.paths().get(i).getFileName())
+                    .append(" → ").append(hardware.memories().get(i).component());
         }
-        return text + "(" + HardwareTexts.thousands(files.bytesPerFile()) + (several ? " octets chacun)" : " octets)");
+        return text + " (" + HardwareTexts.thousands(files.bytesPerFile()) + (several ? " octets chacun)." : " octets).");
     }
 
     private static String names(List<Path> files) {

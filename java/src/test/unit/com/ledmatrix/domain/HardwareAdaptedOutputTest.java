@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 class HardwareAdaptedOutputTest {
 
     private static HardwareProfile profile(List<HardwareMemory> memories, List<String> leds) {
-        return new HardwareProfile("essai", 1, 16, 16, memories, 2, 1, leds, "convention");
+        return new HardwareProfile("essai", 1, 16, 16, memories, 2, 1, 1, leds, "convention");
     }
 
     private static final HardwareProfile ONE = profile(List.of(new HardwareMemory("ROM", "L1", "EPROM")), List.of("C1-C8", "C9-C16"));
@@ -61,5 +61,14 @@ class HardwareAdaptedOutputTest {
         HardwareProfile p = profile(List.of(new HardwareMemory("ROM", "L1", "EPROM")), leds);
         leds.add("b");
         assertEquals(1, p.bytesPerImage());
+    }
+
+    @Test
+    @DisplayName("Durée de la boucle : 2,05 s avec U7 ; 13,0 s avec U4 + U5 (rapport de l'équipe, § 5.3) ; durée nulle refusée")
+    void dureeDeLaBoucle() {
+        assertEquals(2.048, new SingleEpromPanelAdapter().profile().loopSeconds(), 0.0001);
+        assertEquals(13.02, new TwoEpromPanelAdapter().profile().loopSeconds(), 0.01);
+        assertThrows(IllegalArgumentException.class,
+                () -> new HardwareProfile("essai", 1, 16, 16, ONE.memories(), 2, 1, 0, List.of("C1-C8", "C9-C16"), "convention"));
     }
 }

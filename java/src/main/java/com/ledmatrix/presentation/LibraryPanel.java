@@ -4,77 +4,107 @@ import com.ledmatrix.application.validation.OperationException;
 import com.ledmatrix.domain.Pattern;
 import com.ledmatrix.domain.PatternCategory;
 import com.ledmatrix.domain.PatternSummary;
-import com.ledmatrix.presentation.WorkspaceModel.Placement;
-import javafx.geometry.Pos;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import javafx.scene.Group;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListCell;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.FlowPane;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.transform.Scale;
 import javafx.stage.Window;
+import javafx.util.StringConverter;
 
 /**
- * Onglet Bibliothèque (CMP-04, maquettes 5 et 14 de Tasse) : catégories avec leur nombre de motifs,
- * vignettes (nom, badge de taille si elle diffère de la matrice), aperçu agrandi, « Charger dans la
- * grille » ; dialogue SCR-08 si la taille diffère ; états « catégorie vide » et « bibliothèque
- * indisponible » avec « Réessayer ». Contenu : les 30 motifs de l'UXD D-16 (et non les 4 de la maquette).
+ * Bibliothèque (CMP-04, SCR-05), sous le champ de texte : une liste de catégories et des images ; un clic charge
+ * le motif dans la grille. Le nom de chaque image est dans son infobulle (demande de l'utilisatrice, 16 déc.
+ * 2026 : moins d'écritures). « Pharmacie », « Enseignes qui défilent » et « Pharmacie animée » d'abord, puis les 30 motifs de l'UXD D-16.
+ * Le dialogue SCR-08 reste accessible par « Placer autrement… ».
  */
 final class LibraryPanel extends VBox {
 
     private final WorkspaceModel model;
     private final Window owner;
     private final ComboBox<PatternCategory> categories = new ComboBox<>();
+    private final Consumer<String> onLoaded;
+    /** Vrai : l'image se pose après le motif ; faux : elle le remplace. */
+    private final BooleanSupplier adding;
+    private static final PatternCategory ANIMATED = new PatternCategory("animations", "Pharmacie animée", "Motifs et textes déjà animés");
+
+    /** Largeur d'une vignette d'enseigne : 2 pixels par LED jusqu'à 107 colonnes. */
+    private static final int BANNER = 214;
+    private static final double TILES_IN_SMALL_WINDOW = 186;
+
+    private String selected;
+    /** Dernier motif chargé, pour « Placer autrement ». */
+    private Pattern loaded;
+    private final Button adapt = new Button("Placer autrement…");
     private final FlowPane tiles = new FlowPane(8, 8);
     private final ToggleGroup group = new ToggleGroup();
-    private final VBox previewBox = new VBox(6);
     private final VBox errorBox = new VBox(8);
 
-    LibraryPanel(WorkspaceModel model, Window owner) {
+    /** @param onLoaded prévenu après chaque chargement, avec le texte du motif, ou null pour un dessin */
+    LibraryPanel(WorkspaceModel model, Window owner, BooleanSupplier adding, Consumer<String> onLoaded) {
         super(8);
         this.model = model;
         this.owner = owner;
-        getStyleClass().add("panneau");
+        this.onLoaded = onLoaded;
+        this.adding = adding;
         categories.setMaxWidth(Double.MAX_VALUE);
-        categories.setCellFactory(l -> new CategoryCell());
-        categories.setButtonCell(new CategoryCell());
-        categories.setOnAction(e -> showCategory());
+        categories.setAccessibleText("Catégorie de motifs");
+        categories.setVisibleRowCount(10);
+        categories.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(PatternCategory c) {
+                return c == null ? "" : c.name();
+            }
+
+            @Override
+            public PatternCategory fromString(String s) {
+                return null;   // liste non modifiable
+            }
+        });
+        categories.valueProperty().addListener((o, a, c) -> showCategory());
+        Dialogs.keepOneSelected(group);
         tiles.setPrefWrapLength(250);
         ScrollPane scroll = new ScrollPane(tiles);
         scroll.setFitToWidth(true);
-        scroll.setPrefViewportHeight(260);
+        scroll.setMinHeight(120);
         VBox.setVgrow(scroll, Priority.ALWAYS);
-        // les vignettes remplissent la largeur disponible (2 par ligne dans un panneau étroit)
+        // les vignettes remplissent la largeur disponible 
         tiles.prefWrapLengthProperty().bind(scroll.widthProperty().subtract(18));
         errorBox.getStyleClass().add("encadre-erreur");
-        getChildren().addAll(new Label("Catégorie"), categories, new Label("Modèles disponibles"), scroll, previewBox);
+        getChildren().addAll(categories, scroll, adapt);
+        adapt.setMaxWidth(Double.MAX_VALUE);
+        adapt.setOnAction(e -> adapt());
+        refreshAdapt();
     }
 
-    /** Recharge (à l'ouverture de l'onglet : la taille de la matrice a pu changer). */
-    void reload() {
+    /** Remplit la liste au premier affichage ; ensuite, ne fait rien sauf « Réessayer » après une panne. */
+    void load() {
+        if (!categories.getItems().isEmpty()) {
+            return;
+        }
         try {
-            PatternCategory selected = categories.getValue();
-            categories.getItems().setAll(model.libraryCategories());
-            categories.setValue(selected != null && categories.getItems().contains(selected) ? selected
-                    : categories.getItems().isEmpty() ? null : categories.getItems().getFirst());
+            List<PatternCategory> all = new ArrayList<>(model.libraryCategories());
+            all.add(Math.min(2, all.size()), ANIMATED);
             getChildren().remove(errorBox);
-            showCategory();
+            categories.getItems().setAll(all);
+            categories.setValue(all.getFirst());
         } catch (OperationException e) {
             unavailable(e);
         }
     }
 
-    /** La taille de la matrice a changé : les badges « taille différente » sont à recalculer. */
     void matrixChanged() {
-        if (!categories.getItems().isEmpty()) {
-            reload();
-        }
+        refreshAdapt();
     }
 
     /** Maquette 14, cas 5 : bibliothèque inaccessible ; dessin et texte restent possibles. */
@@ -84,23 +114,28 @@ final class LibraryPanel extends VBox {
         Label text = new Label(Dialogs.MESSAGES.message(e.error()));
         text.setWrapText(true);
         Button retry = new Button("Réessayer");
-        retry.setOnAction(a -> reload());
+        retry.setOnAction(a -> {
+            categories.getItems().clear();
+            load();
+        });
         errorBox.getChildren().setAll(title, text, retry);
         if (!getChildren().contains(errorBox)) {
             getChildren().addFirst(errorBox);
         }
         tiles.getChildren().clear();
-        previewBox.getChildren().clear();
     }
 
     private void showCategory() {
         tiles.getChildren().clear();
-        previewBox.getChildren().clear();
         PatternCategory c = categories.getValue();
         if (c == null) {
             return;
         }
         try {
+            if (c == ANIMATED) {
+                AnimatedStart.PHARMACY.forEach(a -> tiles.getChildren().add(tile(a)));
+                return;
+            }
             var patterns = model.libraryPatterns(c.id());
             if (patterns.isEmpty()) {   // maquette 14, cas 4
                 Label empty = new Label("Aucun motif dans « " + c.name() + " ».");
@@ -111,7 +146,6 @@ final class LibraryPanel extends VBox {
             for (PatternSummary s : patterns) {
                 tiles.getChildren().add(tile(s));
             }
-            ((ToggleButton) tiles.getChildren().getFirst()).fire();
         } catch (OperationException e) {
             unavailable(e);
         }
@@ -119,80 +153,83 @@ final class LibraryPanel extends VBox {
 
     private ToggleButton tile(PatternSummary s) {
         Pattern p = model.libraryPattern(s.id());
-        MatrixCanvas thumb = new MatrixCanvas(true);
-        thumb.drawLeds(MatrixCanvas.Grid.of(p), Math.max(3, 40 / Math.max(p.matrixConfiguration().rows(), p.matrixConfiguration().columns())));
-        Label name = new Label(s.name());
-        VBox content = new VBox(4, thumb, name);
-        if (model.needsAdaptation(p)) {   // UXD § 6.5 : badge pour une taille différente de la matrice
-            Label badge = new Label(p.matrixConfiguration().rows() + " × " + p.matrixConfiguration().columns());
-            badge.getStyleClass().add("badge");
-            content.getChildren().add(badge);
+        if (p.matrixConfiguration().columns() > model.hardware().panelColumns()) {
+            return tile(s.id(), p, AnimatedStart.banner(s.name(), s.id()));
         }
-        content.setAlignment(Pos.CENTER);
+        return tile(s.id(), p, s.name(), () -> {
+            if (adding.getAsBoolean()) {
+                model.addLibraryPattern(p);
+                loaded = null;
+            } else {
+                model.loadLibraryPattern(p);
+                loaded = p;
+            }
+            onLoaded.accept(null);
+        });
+    }
+
+    private ToggleButton tile(AnimatedStart start) {
+        return tile("animation/" + start.name(), model.thumbnail(start), start);
+    }
+
+    private ToggleButton tile(String id, Pattern picture, AnimatedStart start) {
+        return tile(id, picture, start.name(), () -> {
+            if (adding.getAsBoolean()) {
+                model.add(start);
+            } else {
+                model.start(start);
+            }
+            loaded = null;
+            onLoaded.accept(start.text());
+        });
+    }
+
+    /** Un clic charge le motif dans la grille ; « Annuler » revient en arrière. */
+    private ToggleButton tile(String id, Pattern picture, String caption, Runnable load) {
+        MatrixCanvas thumb = new MatrixCanvas();
+        boolean banner = picture.matrixConfiguration().columns() > 64;   // enseigne : vignette sur toute la largeur
+        thumb.drawCells(MatrixCanvas.Grid.of(picture), banner ? BANNER : 64, 8);
         ToggleButton b = new ToggleButton();
-        b.setGraphic(content);
+        if (thumb.getWidth() > TILES_IN_SMALL_WINDOW) {   // entière même dans une fenêtre de 1024 pixels
+            double scale = TILES_IN_SMALL_WINDOW / thumb.getWidth();
+            thumb.getTransforms().add(new Scale(scale, scale));
+        }
+        b.setGraphic(new Group(thumb));
+        b.setTooltip(Dialogs.tooltip(caption));
         b.setToggleGroup(group);
+        b.setSelected(id.equals(selected));
         b.getStyleClass().add("vignette");
-        b.setAccessibleText(s.name());
-        b.setOnAction(e -> preview(s, p));
+        b.setAccessibleText("Charger " + caption);
+        b.setOnAction(e -> {
+            selected = id;
+            try {
+                load.run();
+            } catch (OperationException ex) {
+                Dialogs.error(owner, "Chargement impossible", ex);
+            }
+            refreshAdapt();
+        });
         return b;
     }
 
-    private void preview(PatternSummary s, Pattern p) {
-        MatrixCanvas big = new MatrixCanvas(true);
-        big.drawLeds(MatrixCanvas.Grid.of(p), Math.max(4, 160 / Math.max(p.matrixConfiguration().rows(), p.matrixConfiguration().columns())));
-        Label title = new Label("Aperçu : " + s.name());
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-        Label size = new Label(p.matrixConfiguration().rows() + " × " + p.matrixConfiguration().columns());
-        size.getStyleClass().add("secondaire");
-        VBox canvasBox = new VBox(big);
-        canvasBox.setAlignment(Pos.CENTER);
-        canvasBox.getStyleClass().add("fond-led");
-        Button load = new Button("Charger dans la grille");
-        load.getStyleClass().add("primaire");
-        load.setMaxWidth(Double.MAX_VALUE);
-        load.setOnAction(e -> load(s));
-        previewBox.getChildren().setAll(new HBox(title, spacer, size), canvasBox, load);
+    /** « Placer autrement » n'a de sens que si le motif chargé n'a pas la taille de la matrice. */
+    private void refreshAdapt() {
+        boolean useful = loaded != null && model.hasPattern() && model.needsAdaptation(loaded);
+        adapt.setVisible(useful);
+        adapt.setManaged(useful);
     }
 
-    /** Charge le motif ; s'il n'a pas la taille de la matrice, SCR-08 demande comment l'adapter. */
-    private void load(PatternSummary s) {
-        try {
-            Pattern p = model.libraryPattern(s.id());
-            if (!model.needsAdaptation(p)) {
-                model.placeLibraryPattern(p, Placement.TOP_LEFT);
-                return;
-            }
-            AdaptDialog dialog = new AdaptDialog(model, p);
-            dialog.initOwner(owner);
-            dialog.showAndWait().ifPresent(placement -> {
-                try {
-                    model.placeLibraryPattern(p, placement);
-                } catch (OperationException e) {
-                    Dialogs.error(owner, "Chargement impossible", e);
-                }
-            });
-        } catch (OperationException e) {
-            Dialogs.error(owner, "Chargement impossible", e);
-        }
-    }
-
-    private final class CategoryCell extends ListCell<PatternCategory> {
-        @Override
-        protected void updateItem(PatternCategory c, boolean empty) {
-            super.updateItem(c, empty);
-            if (empty || c == null) {
-                setText(null);
-                return;
-            }
-            int n;
+    /** SCR-08 : coin haut gauche, centré, ou matrice à la taille du motif. */
+    private void adapt() {
+        AdaptDialog dialog = new AdaptDialog(model, loaded);
+        dialog.initOwner(owner);
+        dialog.showAndWait().ifPresent(placement -> {
             try {
-                n = model.libraryPatterns(c.id()).size();
+                model.placeLibraryPattern(loaded, placement);
             } catch (OperationException e) {
-                n = 0;
+                Dialogs.error(owner, "Chargement impossible", e);
             }
-            setText(c.name() + " (" + n + ")");   // maquette 5 : « Signalisation (6) »
-        }
+            refreshAdapt();
+        });
     }
 }
