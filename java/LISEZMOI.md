@@ -14,6 +14,12 @@ JDK 25 ; Maven et JavaFX sont téléchargés automatiquement par le wrapper :
 ./mvnw test          (Windows : .\mvnw.cmd test)         lancer les 560 tests
 ```
 
+## Installer et fabriquer un installateur
+
+Comment installer l'application (Windows, Linux) et fabriquer les installateurs : voir le `README.md` à la racine du dépôt.
+Les scripts sont dans `installateur/` : `linux.sh` produit un `.deb`, `windows.ps1` produit un `.exe` (WiX 3) et un `.zip`.
+Les deux scripts ont déjà servi : le `.deb` et le `.exe` de la version 0.1.0 contiennent exactement ce code.
+
 ## Organisation (SDD § 7.2)
 
 | Paquet | Contenu |
