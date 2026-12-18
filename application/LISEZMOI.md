@@ -13,7 +13,7 @@ JDK 25 ; Maven et JavaFX sont téléchargés automatiquement par le wrapper :
 
 ```
 ./mvnw javafx:run    (Windows : .\mvnw.cmd javafx:run)   lancer l'application
-./mvnw test          (Windows : .\mvnw.cmd test)         lancer les 489 tests (2 ignorés sans les fichiers du montage)
+./mvnw test          (Windows : .\mvnw.cmd test)         lancer les 499 tests (2 ignorés sans les fichiers du montage)
 ```
 
 Toutes les commandes se lancent depuis ce dossier `application/`.
@@ -22,7 +22,7 @@ Toutes les commandes se lancent depuis ce dossier `application/`.
 
 | Paquet | Contenu |
 | - | - |
-| `com.ledmatrix.domain` | Modèle (F-1), convention d'encodage, moteur binaire `LogicalBinaryEncoderImpl`, adaptation au montage (`HardwareAdapter` : `SingleEpromPanelAdapter`, actif, 1 EPROM U7 ; `TwoEpromPanelAdapter`, 2 EPROM U4 et U5), composition des animations (`PlaybackComposer`), services de matrice et de motif, convertisseur de texte |
+| `com.ledmatrix.domain` | Modèle (F-1), convention d'encodage, moteur binaire `LogicalBinaryEncoderImpl`, adaptation au montage (`HardwareAdapter` : `TwoEpromPanelAdapter`, choisi au départ, 2 EPROM U4 et U5 ; `SingleEpromPanelAdapter`, 1 EPROM U7), composition des animations (`PlaybackComposer`), services de matrice et de motif, convertisseur de texte |
 | `com.ledmatrix.application` | Les 9 cas d'utilisation (F-2), les ports, la validation et les messages (C12), les projets récents |
 | `com.ledmatrix.infrastructure` | `.ledproj` (Jackson 3, schémas 1 et 2), `.bin` (écriture sûre), police 5 × 7, bibliothèque de 30 motifs, préférences |
 | `com.ledmatrix.presentation` | Interface JavaFX, d'après les maquettes du membre 3 : accueil, espace de travail, texte, bibliothèque, animation, export, aide |
@@ -36,17 +36,17 @@ Les montages proposés sont donnés à `ExportBinaryUseCase` par `Launcher` ; le
 Dans l'interface, la liste **Montage** du panneau « Données binaires » permet d'en changer : le tableau des octets,
 le menu d'export et les fichiers produits suivent, le motif ne change pas. Le choix est gardé pour la session suivante.
 
-**Montage par défaut : une EPROM 27C64 (`SingleEpromPanelAdapter`).** L'export écrit un fichier, `nom_U7.bin` (8 192 octets).
+**Autre montage : une EPROM 27C64 (`SingleEpromPanelAdapter`).** L'export écrit un fichier, `nom_U7.bin` (8 192 octets).
 Chaque écran du panneau 16 × 16 occupe 32 octets : 4 modules de 8 × 8 (haut gauche, haut droite, bas gauche, bas droite),
 un octet par ligne de module ; le bit 0 est la LED de gauche ; 1 = allumée.
 Un motif de 16 colonnes au plus est une image fixe (en haut à gauche) ; un motif plus large défile en un passage étalé
 sur les 128 écrans lus (112 colonnes au plus). Un motif de plus de 16 lignes est refusé.
 
-**Montage de l'équipe : deux EPROM (`TwoEpromPanelAdapter`).** Il produit `nom_U4.bin` (colonnes 1-8) et
+**Montage par défaut, celui du schéma final : deux EPROM (`TwoEpromPanelAdapter`).** Il produit `nom_U4.bin` (colonnes 1-8) et
 `nom_U5.bin` (colonnes 9-16), avec un octet par colonne et le bit 0 pour la LED du haut (240 colonnes au plus).
-Il suppose que le circuit lit 256 images, c'est-à-dire A10 et A11 des EPROM reliées à Q14 et Q15 des compteurs
-(photos du montage). Sur le schéma Proteus reçu, A10 et A11 sont à la masse : le circuit ne lit que 64 images
-(vérifié en simulation), et un texte défilant serait coupé après 64 positions. À confirmer sur le montage réel.
+Il suppose que le circuit lit 256 images, c'est-à-dire A10 et A11 des EPROM reliées à Q14 et Q15 des compteurs,
+comme sur le schéma final. Sur l'ancien schéma, où A10 et A11 sont à la masse, le circuit ne lit que 64 images et un
+texte défilant est coupé après 64 positions.
 
 `MontageReferenceTest` compare nos fichiers U4 et U5, octet par octet, à ceux du montage (`pharmacie_de_la_gare`,
 `film_pharmacie_16`). Il cherche ces fichiers dans le dossier indiqué par la variable `MONTAGE_REFERENCE`, sinon
@@ -81,8 +81,8 @@ liste ; « Ajouter une image » copie l'image choisie. Toutes les images ont la 
 - Vitesse automatique : les étapes se partagent toutes les images lues par le montage (comportement d'avant).
 - Vitesse réglée : chaque étape (image d'animation, ou position d'un texte défilant) est tenue N images du circuit.
   Le cycle est répété autant de fois qu'il tient dans les images lues ; le reste est éteint.
-- La durée en secondes n'est affichée que si l'horloge du montage est connue : 102,4 ms par image pour U4 + U5
-  (2 500 Hz / 16 / 16, mesuré en simulation Proteus : 64 images en 6,55 s), inconnue pour U7.
+- La durée en secondes n'est affichée que si l'horloge du montage est connue : 50,9 ms par image pour U4 + U5
+  (2 516 Hz / 16 / 8, réglage du schéma final : division par 8 sur la sortie Q10), inconnue pour U7.
   Sur le montage réel, elle suit son horloge.
 - « Lire l'aperçu » joue dans l'aperçu LED ce que le panneau montrera.
 

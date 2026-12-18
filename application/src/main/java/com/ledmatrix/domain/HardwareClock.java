@@ -11,8 +11,8 @@ import java.time.Duration;
  * au bout de {@code divider} balayages, le compteur d'images passe à l'image suivante. Une image dure
  * donc {@code adressesParImage × divider / frequencyHz} secondes. Sans diviseur, {@code divider} vaut 1.</p>
  *
- * <p>Exemple, schéma Proteus de l'équipe : horloge de 2 500 Hz, 16 adresses par image, diviseur par 16
- * (U8:A, 74LS393) : 16 × 16 / 2 500 = 102,4 ms par image.</p>
+ * <p>Exemple, schéma Proteus de l'équipe : horloge de 2 516 Hz, 16 adresses par image, diviseur par 8
+ * (U8:A, 74LS393, sortie Q10) : 16 × 8 / 2 516 = 50,87 ms par image.</p>
  *
  * @param frequencyHz fréquence de l'horloge, en hertz (strictement positive et finie)
  * @param divider nombre de balayages complets par image (1 sans diviseur)

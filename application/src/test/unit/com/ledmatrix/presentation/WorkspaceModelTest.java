@@ -672,17 +672,34 @@ class WorkspaceModelTest {
         }
 
         @Test
-        @DisplayName("Export d'une animation de 2 images en automatique : 4 images (0,41 s) par étape, aucune image éteinte")
+        @DisplayName("Export d'une animation de 2 images en automatique : 8 images (0,41 s) par étape, aucune image éteinte")
         void export() {
             model.resize(16, 16);
             model.addFrame();
             var out = model.adapted();
             assertEquals(2, out.steps());
-            assertEquals(8, out.cycleImages());
-            assertEquals(32, out.repetitions());
+            assertEquals(16, out.cycleImages());
+            assertEquals(16, out.repetitions());
             model.setImagesPerStep(5);
             assertEquals(10, model.adapted().cycleImages());
             assertEquals(2, model.playbackSteps().size());
+        }
+
+        @Test
+        @DisplayName("Horloge réglée par l'utilisateur : la vitesse suit, le document n'est pas modifié, retour au schéma possible")
+        void horlogeReglee() {
+            model.resize(16, 16);
+            model.addFrame();
+            boolean dirty = model.isDirty();
+            var schematic = model.schematicClock().orElseThrow();
+            model.useClock(model.hardwareIndex(), java.util.Optional.of(new com.ledmatrix.domain.HardwareClock(2_500, 16)));
+            assertEquals(8, model.adapted().cycleImages());
+            assertEquals(schematic, model.schematicClock().orElseThrow());
+            model.useClock(model.hardwareIndex(), java.util.Optional.empty());
+            assertEquals(256, model.adapted().cycleImages());
+            model.useSchematicClock(model.hardwareIndex());
+            assertEquals(16, model.adapted().cycleImages());
+            assertEquals(dirty, model.isDirty());
         }
 
         @Test

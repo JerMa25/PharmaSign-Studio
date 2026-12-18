@@ -70,8 +70,21 @@ class HardwareTextsTest {
         var image = new BinaryRepresentation(new byte[32], 16, 16, 2);
         var out = com.ledmatrix.domain.PlaybackComposer.compose(two, java.util.List.of(image, image), 3);
         assertEquals("2 étapes, chacune tenue 3 images\u00A0: un cycle dure 6 images, répété 42 fois dans les 256 images lues, "
-                + "puis 4 images éteintes. Soit environ 0,31\u00A0s par étape et 0,61\u00A0s par cycle.",
+                + "puis 4 images éteintes. Soit environ 0,15\u00A0s par étape et 0,31\u00A0s par cycle.",
                 HardwareTexts.speed(out));
+    }
+
+    @Test
+    @DisplayName("Durées : millisecondes sous la seconde, secondes au-delà ; résumé court de la vitesse")
+    void durees() {
+        assertEquals("50,9\u00A0ms", HardwareTexts.duration(TEAM.imageDuration().orElseThrow()));
+        assertEquals("400\u00A0ms", HardwareTexts.duration(java.time.Duration.ofMillis(400)));
+        assertEquals("13,02\u00A0s", HardwareTexts.duration(TEAM.imageDuration().orElseThrow().multipliedBy(256)));
+        var image = new BinaryRepresentation(new byte[32], 16, 16, 2);
+        var known = com.ledmatrix.domain.PlaybackComposer.compose(new TwoEpromPanelAdapter(), java.util.List.of(image, image), 8);
+        assertEquals("407\u00A0ms par étape · 814\u00A0ms par cycle", HardwareTexts.speedShort(known));
+        var unknown = com.ledmatrix.domain.PlaybackComposer.compose(new SingleEpromPanelAdapter(), java.util.List.of(image, image), 64);
+        assertEquals("2 étapes · cycle de 128 images", HardwareTexts.speedShort(unknown));
     }
 
     @Test

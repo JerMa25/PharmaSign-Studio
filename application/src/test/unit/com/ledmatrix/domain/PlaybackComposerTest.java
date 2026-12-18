@@ -111,9 +111,27 @@ class PlaybackComposerTest {
     }
 
     @Test
-    @DisplayName("Durée d'une image : connue pour U4 et U5 (102,4 ms sur le schéma de l'équipe), inconnue pour U7")
+    @DisplayName("Durée d'une image : connue pour U4 et U5 (50,87 ms sur le schéma de l'équipe), inconnue pour U7")
     void dureeDUneImage() {
-        assertEquals(java.time.Duration.ofNanos(102_400_000), new TwoEpromPanelAdapter().profile().imageDuration().orElseThrow());
+        assertEquals(java.time.Duration.ofNanos(50_874_404), new TwoEpromPanelAdapter().profile().imageDuration().orElseThrow());
         assertTrue(new SingleEpromPanelAdapter().profile().imageDuration().isEmpty());
+    }
+
+    @Test
+    @DisplayName("Vitesse automatique : jamais plus de 3 changements par seconde tant que les images tiennent en mémoire")
+    void vitesseAutomatiqueSansFlash() {
+        HardwareProfile panel = new TwoEpromPanelAdapter().profile();
+        java.time.Duration image = panel.imageDuration().orElseThrow();
+        for (int steps = 2; steps <= panel.imagesRead(); steps++) {
+            int hold = PlaybackComposer.automaticImagesPerStep(panel, steps);
+            assertTrue(hold >= 1 && hold * steps <= panel.imagesRead(), steps + " étapes");
+            java.time.Duration step = image.multipliedBy(hold);
+            if (panel.imagesRead() / steps >= 7) {           // 7 × 50,87 ms = 356 ms : le plancher peut être tenu
+                assertTrue(step.compareTo(PlaybackComposer.MIN_AUTOMATIC_STEP) >= 0, steps + " étapes : " + step);
+                assertTrue(step.compareTo(PlaybackComposer.MAX_AUTOMATIC_STEP) <= 0, steps + " étapes : " + step);
+            } else {                                         // trop d'images : la vitesse la plus lente possible
+                assertEquals(panel.imagesRead() / steps, hold);
+            }
+        }
     }
 }

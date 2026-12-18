@@ -29,7 +29,7 @@ final class ClockDialog extends Dialog<ClockDialog.Choice> {
     }
 
     private static final Pattern FREQUENCY = Pattern.compile(
-            "([0-9][0-9   ]*(?:[.,][0-9]+)?)\\s*(k|K|M)?\\s*(?:hz|Hz|HZ)?");
+            "([0-9][0-9   ]*(?:[.,][0-9]+)?)[\\s\u00A0\u202F]*(k|K|M)?[\\s\u00A0\u202F]*(?:hz|Hz|HZ)?");
 
     private final TextField frequency = new TextField();
     private final Spinner<Integer> divider = new Spinner<>(new IntegerSpinnerValueFactory(1, HardwareClock.MAX_DIVIDER, 1));

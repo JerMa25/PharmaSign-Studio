@@ -59,7 +59,7 @@ public final class Launcher {
                 new OpenProjectUseCase(repository),
                 // Montages proposés à l'export ; le premier est choisi au départ. L'interface permet d'en changer.
                 new ExportBinaryUseCase(new LocalBinaryFileWriter(),
-                        java.util.List.of(new SingleEpromPanelAdapter(), new TwoEpromPanelAdapter())),
+                        java.util.List.of(new TwoEpromPanelAdapter(), new SingleEpromPanelAdapter())),
                 new ConvertTextToPatternUseCase(new TextPatternConverterImpl(font), font, limits),
                 new BrowsePatternLibraryUseCase(library),
                 new LoadPatternUseCase(library),

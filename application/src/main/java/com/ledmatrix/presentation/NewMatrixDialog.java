@@ -46,6 +46,12 @@ final class NewMatrixDialog extends Dialog<Dimensions> {
         setResizable(true);
 
         ToggleGroup group = new ToggleGroup();
+        // Réactiver le format déjà choisi (Entrée, second clic) le garde enfoncé : la taille n'a pas changé.
+        group.selectedToggleProperty().addListener((o, before, now) -> {
+            if (now == null && before != null && !custom.isSelected()) {
+                group.selectToggle(before);
+            }
+        });
         FlowPane formats = new FlowPane(8, 8);
         for (int[] f : FORMATS) {
             ToggleButton b = new ToggleButton(Texts.get("newMatrix.format", "rows", f[0], "columns", f[1], "leds", f[0] * f[1]));

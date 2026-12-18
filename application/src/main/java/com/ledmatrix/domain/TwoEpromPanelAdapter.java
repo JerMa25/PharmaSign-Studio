@@ -49,11 +49,11 @@ public final class TwoEpromPanelAdapter implements HardwareAdapter {
     private static final int MAX_COLUMNS = IMAGES_READ - COLUMNS;
 
     /**
-     * Horloge du schéma Proteus de l'équipe : CLOCK à 2 500 Hz, puis U8:A (74LS393) qui divise par 16
-     * entre le balayage des 16 colonnes et le compteur d'images : 16 × 16 / 2 500 = 102,4 ms par image.
-     * Mesuré en simulation : 64 images en 6,55 s. Sur le montage réel, l'utilisateur peut la corriger.
+     * Horloge du schéma Proteus de l'équipe : CLOCK à 2 516 Hz, puis U8:A (74LS393) qui divise par 8
+     * (sortie Q10) entre le balayage des 16 colonnes et le compteur d'images : 16 × 8 / 2 516 = 50,87 ms
+     * par image. Sur le montage réel, ou pour un ancien schéma (÷ 16 par Q11), l'utilisateur peut la corriger.
      */
-    public static final HardwareClock SCHEMATIC_CLOCK = new HardwareClock(2_500, 16);
+    public static final HardwareClock SCHEMATIC_CLOCK = new HardwareClock(2_516, 8);
 
     private static final HardwareProfile PROFILE = new HardwareProfile(
             "Panneau 16 × 16, EPROM U4 et U5", ROWS, COLUMNS, MAX_COLUMNS,
