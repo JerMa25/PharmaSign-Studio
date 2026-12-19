@@ -99,3 +99,4 @@ Le pas à pas complet pour Windows se trouve dans `docs/membre4/Guide_installate
 | `Sauvegarde_motifs/` | Un exemple de projet `.ledproj`. |
 
 Vos projets récents et le journal d'erreurs sont enregistrés dans le dossier `.pharmasign` de votre dossier personnel.
+# PharmaSign-Studio
