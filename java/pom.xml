@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Projet Maven LOCAL du membre 4, en attendant le dépôt de l'équipe (risque R-04).
+  Versions alignées sur le SDD § 3.3.3 (Java 25, JUnit 6.1.3).
+  Le paquet de base "com.ledmatrix" est une proposition, à confirmer par Rolainn.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.ledmatrix</groupId>
+  <artifactId>pharmasign</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <name>PharmaSign</name>
+  <description>Création et animation de motifs LED pour enseignes de pharmacie, export du fichier .bin</description>
+
+  <properties>
+    <maven.compiler.release>25</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <junit.version>6.1.3</junit.version>
+    <!-- SDD § 3.3.3 : Jackson 3.1 LTS pour le .ledproj -->
+    <jackson.version>3.1.10</jackson.version>
+    <!-- SDD § 3.3.3 : JavaFX 25 pour l'interface (couche presentation) -->
+    <javafx.version>25.0.5</javafx.version>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>tools.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+      <version>${jackson.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.openjfx</groupId>
+      <artifactId>javafx-controls</artifactId>
+      <version>${javafx.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <!-- Le SDD (§ 7.2) range les tests dans src/test/unit, integration et acceptance :
+           ce plugin les déclare comme dossiers de tests. -->
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>build-helper-maven-plugin</artifactId>
+        <version>3.9.0</version>
+        <executions>
+          <execution>
+            <id>dossiers-de-tests-du-sdd</id>
+            <phase>generate-test-sources</phase>
+            <goals><goal>add-test-source</goal></goals>
+            <configuration>
+              <sources>
+                <source>src/test/unit</source>
+                <source>src/test/integration</source>
+                <source>src/test/acceptance</source>
+              </sources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.5.4</version>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.14.1</version>
+      </plugin>
+      <!-- Lancer l'application : ./mvnw javafx:run (télécharge JavaFX tout seul, rien à installer). -->
+      <plugin>
+        <groupId>org.openjfx</groupId>
+        <artifactId>javafx-maven-plugin</artifactId>
+        <version>0.0.8</version>
+        <configuration>
+          <mainClass>com.ledmatrix.Launcher</mainClass>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>
