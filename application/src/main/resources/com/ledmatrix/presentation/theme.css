@@ -1,0 +1,121 @@
+/*
+ * Design System : jetons de couleur du document UX/UI (section 5.1, tableau 8).
+ * « couleur/primaire » s'écrit -couleur-primaire. Les règles n'emploient que ces noms, jamais une
+ * valeur en dur ; les valeurs du thème sombre sont dans le bloc @media en fin de feuille.
+ * Les Canvas (grille, aperçu LED) ne passent pas par cette feuille : voir Palette.java (mêmes valeurs).
+ */
+.root {
+  -couleur-primaire: #1E3A5F; -couleur-texte-sur-primaire: #FFFFFF;
+  -couleur-texte: #111827; -couleur-texte-secondaire: #4B5563;
+  -couleur-fond: #FFFFFF; -couleur-fond-panneau: #F3F4F6;
+  -couleur-bordure: #6B7280; -couleur-separateur: #E5E7EB;
+  -couleur-selection: #E8EEF7; -couleur-focus: #2563EB;
+  -couleur-succes: #15803D; -couleur-fond-succes: #F0FDF4;
+  -couleur-avertissement: #B45309;
+  -couleur-erreur: #B91C1C; -couleur-fond-erreur: #FEF2F2;
+  -couleur-info: #1D4ED8; -couleur-fond-info: #EFF6FF;
+  -couleur-desactive: #9CA3AF;
+  -couleur-apercu-fond: #111827;
+
+  /* Contrôles standard de JavaFX (Modena) : sélection et focus aux couleurs de la palette. */
+  -fx-accent: -couleur-primaire; -fx-focus-color: -couleur-focus; -fx-faint-focus-color: #2563EB22;
+  -fx-cell-hover-color: -couleur-selection;
+  /* Texte posé sur la sélection (menu ouvert, élément survolé) : contraste avec la couleur primaire, pas avec la fenêtre. */
+  -fx-selection-bar-text: -couleur-texte-sur-primaire;
+  /* Contours des champs, cases à cocher et listes : jeton bordure (au moins 3:1, WCAG 1.4.11). */
+  -fx-text-box-border: -couleur-bordure; -fx-outer-border: -couleur-bordure;
+
+  -fx-font-family: "Inter", "System"; -fx-font-size: 14px; -fx-background-color: -couleur-fond;
+}
+.label { -fx-text-fill: -couleur-texte; }
+/* Libellés posés sur la sélection (menu ouvert, élément de menu survolé) : la règle .label ci-dessus
+   l'emporterait sur Modena et laisserait le texte courant sur la couleur primaire. */
+.menu-item:focused .label,
+.menu-bar > .container > .menu-button:showing > .label,
+.menu-bar > .container > .menu-button:focused > .label { -fx-text-fill: -couleur-texte-sur-primaire; }
+.panneau { -fx-background-color: -couleur-fond-panneau; -fx-padding: 16; -fx-spacing: 8; }
+.button, .toggle-button {
+  -fx-min-height: 32; -fx-background-color: -couleur-fond; -fx-text-fill: -couleur-primaire;
+  -fx-border-color: -couleur-primaire; -fx-background-radius: 2; -fx-border-radius: 2;
+}
+.button:focused, .toggle-button:focused { -fx-border-color: -couleur-focus; -fx-border-width: 2; }
+.toggle-button:selected, .primaire { -fx-background-color: -couleur-primaire; -fx-text-fill: -couleur-texte-sur-primaire; }
+/* Bouton plein qui a le focus : anneau à deux tons, l'intérieur reste visible quand focus et fond se confondent (thème sombre). */
+.toggle-button:selected:focused, .primaire:focused {
+  -fx-border-color: -couleur-focus, -couleur-texte-sur-primaire; -fx-border-width: 2, 2; -fx-border-insets: 0, 2;
+}
+.button:disabled, .toggle-button:disabled {
+  -fx-opacity: 1; -fx-text-fill: -couleur-desactive; -fx-border-color: -couleur-desactive; -fx-background-color: -couleur-fond;
+}
+.binaire { -fx-font-family: "JetBrains Mono", "Monospaced"; -fx-font-size: 13px; }
+
+/* Ajouts membre 4 (complément du prototype) : barre d'état, titres, messages sous les champs. */
+.barre-etat { -fx-background-color: -couleur-fond-panneau; -fx-padding: 4 16 4 16; -fx-spacing: 24; }
+.titre-panneau { -fx-font-weight: bold; -fx-font-size: 15px; }
+.secondaire { -fx-text-fill: -couleur-texte-secondaire; }
+.message-erreur { -fx-text-fill: -couleur-erreur; }
+.message-succes { -fx-text-fill: -couleur-succes; }
+.etape { -fx-padding: 4 10 4 10; -fx-border-color: -couleur-bordure; -fx-border-radius: 2; }
+.etape-active { -fx-border-color: -couleur-primaire; -fx-border-width: 2; -fx-text-fill: -couleur-primaire; }
+.format { -fx-pref-width: 140; -fx-pref-height: 56; -fx-alignment: center-left; }
+.message-avertissement { -fx-text-fill: -couleur-avertissement; }
+.encadre-info { -fx-background-color: -couleur-fond-info; -fx-border-color: -couleur-info; -fx-padding: 10; -fx-text-fill: -couleur-texte; }
+.encadre-succes { -fx-background-color: -couleur-fond-succes; -fx-border-color: -couleur-succes; -fx-padding: 12; -fx-text-fill: -couleur-succes; }
+.encadre-erreur { -fx-background-color: -couleur-fond-erreur; -fx-border-color: -couleur-erreur; -fx-padding: 12; }
+.badge { -fx-background-color: -couleur-fond-panneau; -fx-border-color: -couleur-separateur; -fx-padding: 2 6 2 6; -fx-font-family: "JetBrains Mono", "Monospaced"; }
+.vignette { -fx-pref-width: 118; -fx-padding: 8; }
+.fond-led { -fx-background-color: -couleur-apercu-fond; -fx-padding: 10; }
+.fond-apercu { -fx-background: -couleur-apercu-fond; -fx-background-color: -couleur-apercu-fond; }
+.carte { -fx-background-color: -couleur-fond; -fx-border-color: -couleur-separateur; }
+.titre-accueil { -fx-font-size: 22px; -fx-font-weight: bold; }
+.titre-ligne { -fx-font-weight: bold; }
+.ligne-recente { -fx-background-color: -couleur-fond; -fx-border-color: -couleur-separateur; -fx-text-fill: -couleur-texte; -fx-padding: 10; }
+.ligne-recente:hover { -fx-background-color: -couleur-fond-panneau; }
+.carte-etape { -fx-background-color: -couleur-fond-panneau; -fx-border-color: -couleur-separateur; -fx-padding: 10; }
+.suffixe { -fx-padding: 4 8 4 8; -fx-border-color: -couleur-bordure; -fx-background-color: -couleur-fond-panneau; }
+.etape-faite { -fx-border-color: -couleur-succes; -fx-text-fill: -couleur-succes; }
+.vignette:selected { -fx-background-color: -couleur-selection; -fx-border-color: -couleur-primaire; -fx-border-width: 2; }
+.vignette:selected .label { -fx-text-fill: -couleur-primaire; }
+
+/* Bulles d'aide (UXD D-22) : texte courant sur fond de fenêtre, bordure ; ces paires de jetons sont
+   déjà mesurées (PaletteTest) dans les deux thèmes. Le bouton « ? » suit le style des autres boutons. */
+.tooltip {
+  -fx-background-color: -couleur-fond; -fx-background-radius: 2; -fx-border-color: -couleur-bordure; -fx-border-radius: 2;
+  -fx-padding: 8 10 8 10; -fx-font-size: 13px; -fx-text-fill: -couleur-texte;
+  -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.25), 8, 0, 0, 2);
+}
+.tooltip .text { -fx-fill: -couleur-texte; }
+.bulle-aide {
+  -fx-min-width: 22; -fx-pref-width: 22; -fx-max-width: 22; -fx-min-height: 22; -fx-pref-height: 22; -fx-max-height: 22;
+  -fx-padding: 0; -fx-font-size: 12px; -fx-font-weight: bold;
+}
+
+/* Onglets du panneau gauche : marges réduites, les quatre tiennent dans 300 px (fenêtre de 1024 px). */
+.tab-pane > .tab-header-area > .headers-region > .tab { -fx-padding: 2 5 2 5; }
+
+/* Tableau binaire : titres de colonnes alignés à gauche (une ligne de 32 octets mesure plus de 2 000 px). */
+.table-view.binaire .column-header .label { -fx-alignment: center-left; -fx-padding: 0 6 0 6; }
+
+/*
+ * Thème sombre (UXD A11Y-12, D-21) : suit le réglage du système, sans réglage propre.
+ * Mêmes jetons, valeurs sombres du tableau 8 ; Modena reçoit les fonds correspondants.
+ */
+@media (prefers-color-scheme: dark) {
+  .root {
+    -couleur-primaire: #93C5FD; -couleur-texte-sur-primaire: #0F172A;
+    -couleur-texte: #F1F5F9; -couleur-texte-secondaire: #CBD5E1;
+    -couleur-fond: #0F172A; -couleur-fond-panneau: #1E293B;
+    -couleur-bordure: #94A3B8; -couleur-separateur: #334155;
+    -couleur-selection: #1E3A5F; -couleur-focus: #93C5FD;
+    -couleur-succes: #86EFAC; -couleur-fond-succes: #052E16;
+    -couleur-avertissement: #FCD34D;
+    -couleur-erreur: #FCA5A5; -couleur-fond-erreur: #450A0A;
+    -couleur-info: #93C5FD; -couleur-fond-info: #172554;
+    -couleur-desactive: #64748B;
+
+    -fx-base: #1E293B; -fx-background: #0F172A; -fx-control-inner-background: #0F172A;
+    -fx-selection-bar-non-focused: #334155; -fx-faint-focus-color: #93C5FD22;
+  }
+  /* L'aperçu reste sombre : un cadre le sépare de la fenêtre, de teinte voisine (1,01:1 sans cadre). */
+  .fond-apercu { -fx-border-color: -couleur-bordure; -fx-border-width: 1; }
+}
